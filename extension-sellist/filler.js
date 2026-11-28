@@ -16,7 +16,33 @@
     const afterSubmit = job.submitAt && Date.now() - job.submitAt < 10 * 60 * 1000;
     if (site && (afterSubmit || (site === "Vinted" && /^\/items\/\d+/.test(location.pathname))))
       try { chrome.runtime.sendMessage({ type: "PUBLISHED", site }); } catch (e) {}
+    else if (!job.formAt && !job.submitAt && job.url) loginThenBack(job);
     return;
+  }
+  try { chrome.runtime.sendMessage({ type: "FORM_SEEN" }); } catch (e) {}
+
+  // ---------- not logged in yet ----------
+  // The site sent the seller to its login page instead of the listing form. While she logs in,
+  // say what happens next; once she's in and the site leaves her elsewhere (home page…),
+  // bring this tab back to the form, which then fills as usual.
+  async function loginThenBack(job) {
+    const isLogin = () => /login|signin|sign-in|signup|sign-up|register|connexion|connect|inscription|auth|session|member\/(signup|login)/i.test(location.hostname + location.pathname + location.search)
+      || !!document.querySelector('input[type=password], input[autocomplete="current-password"]');
+    await new Promise((r) => setTimeout(r, 1500)); // let the page show its login form
+    if (isLogin()) {
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647";
+      const root = host.attachShadow({ mode: "closed" });
+      root.innerHTML = `<style>:host{all:initial}.p{width:280px;background:#fff;color:#141414;border:1px solid #E3E3DF;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 16px}
+        b{display:block;font-size:15px;margin-bottom:4px}i{font-family:Georgia,serif;color:#5B2149}
+        @media (prefers-color-scheme:dark){.p{background:#1E1E1C;color:#F2F0EE;border-color:#33332F}i{color:#EDBACD}}</style>
+        <div class="p" role="status"><b><i>The</i> Sellist</b>Connecte-toi à ton compte. Ensuite, on te ramène à ton annonce et on la remplit pour toi.</div>`;
+      document.documentElement.appendChild(host);
+      return;
+    }
+    if ((job.back || 0) >= 2) return;
+    try { chrome.runtime.sendMessage({ type: "BACK_TO_FORM" }); } catch (e) {}
+    location.href = job.url;
   }
 
   // ---------- which field is which ----------

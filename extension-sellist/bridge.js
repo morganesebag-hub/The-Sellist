@@ -1,5 +1,11 @@
 // Runs on The Sellist web app. Tells the page the extension is here, and passes
 // "fill this listing" requests to the background worker. Nothing else is read.
+// Added twice to the same page (on install, see background.js): keep one live copy.
+// A copy left over from an older version stops answering once its extension is replaced.
+(() => {
+const live = () => { try { return !!chrome.runtime.id; } catch (e) { return false; } };
+if (window.__sellistLive && window.__sellistLive()) return;
+window.__sellistLive = live;
 document.documentElement.dataset.sellistApp = "1";
 document.documentElement.dataset.sellistVersion = chrome.runtime.getManifest().version;
 
@@ -9,6 +15,7 @@ function announce() {
 announce();
 
 window.addEventListener("message", (e) => {
+  if (!live()) return;
   if (e.source !== window || !e.data || e.data.source !== "sellist-app") return;
   if (e.data.type === "PING") { announce(); return; }
   if (e.data.type === "CHECK_BRAND") {
@@ -30,3 +37,4 @@ window.addEventListener("message", (e) => {
     answer(false, "L’extension vient d’être mise à jour : recharge cette page (Cmd+R), puis réessaie.");
   }
 });
+})();

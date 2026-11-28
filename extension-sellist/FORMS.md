@@ -73,3 +73,8 @@ Read only: nothing was saved or published.
 - Vinted price (`price-input--input`) is a masked field ("35,00 €"). A value set through the native setter shows, but Vinted keeps "NaN €" and says « Le champ prix doit être supérieur ou égal à 1.0 ». `document.execCommand("insertText")` after focus + select is kept.
 - Vestiaire step 1: the category list (`#preductAddCategory`) fills from Vestiaire's catalog after the page shows. step1 now waits for the options, checks the choice held, and retries on the next ticks (up to 30).
 - Vinted price, follow-up: on Morgane's real runs (0.5.9) the field still showed "25,00 €" with the « doit être supérieur ou égal à 1.0 » error, though typing works whenever the tab is in front. The Vinted tab fills while the Leboncoin and Vestiaire tabs open over it. 0.5.10 types the price again the first time the seller comes back to the Vinted tab (focus / visibilitychange), when the tab was in the background during filling or the error shows.
+
+## 2026-11-29 · guided onboarding (0.5.11)
+- On install or update, background.js adds bridge.js to The Sellist tabs already open (`chrome.scripting.executeScript`), so the page sees the extension without a reload. A copy of the bridge left from the previous version stops answering (`chrome.runtime.id` is gone); 0.5.10 copies still answer FILL with an error, so the page waits 1.5 s for a better answer before using an error.
+- Not logged in: when the job tab is on a non-form page before the form was ever seen (`job.formAt`), filler.js shows a short message on login pages (path/host has login, signin, connexion, auth… or a password field), and otherwise sends the tab back to `job.url` (twice at most, `job.back`). Not tested on a logged-out session.
+

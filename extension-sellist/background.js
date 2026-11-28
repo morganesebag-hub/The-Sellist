@@ -101,9 +101,31 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     });
     return;
   }
+  if (msg.type === "FORM_SEEN" || msg.type === "BACK_TO_FORM") {
+    // FORM_SEEN: the listing form showed in this tab. BACK_TO_FORM: the seller had to log in
+    // first and landed elsewhere, so the tab is sent back to the form (twice at most).
+    const key = "job:" + (sender.tab && sender.tab.id);
+    chrome.storage.local.get(key).then((r) => {
+      const job = r[key];
+      if (!job) return;
+      if (msg.type === "FORM_SEEN") { if (!job.formAt) chrome.storage.local.set({ [key]: { ...job, formAt: Date.now() } }); }
+      else chrome.storage.local.set({ [key]: { ...job, back: (job.back || 0) + 1 } });
+    });
+    return;
+  }
   if (msg.type === "DONE_JOB") {
     chrome.storage.local.remove("job:" + (sender.tab && sender.tab.id));
   }
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.local.remove("job:" + tabId));
+
+// Installed or updated while The Sellist is open: Chrome doesn't add the bridge to pages
+// already open, so add it now. The page then sees the extension without being reloaded.
+const APP_URLS = ["https://morganesebag-hub.github.io/*", "http://localhost/*", "http://127.0.0.1/*"];
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    for (const t of await chrome.tabs.query({ url: APP_URLS }))
+      chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["bridge.js"] }).catch(() => {});
+  } catch (e) {}
+});

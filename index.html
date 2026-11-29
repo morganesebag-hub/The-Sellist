@@ -348,6 +348,17 @@ async function restoreDraft(){
   if(counted){markTodo();aiStatus("✓ On a retrouvé ton article : tu peux reprendre où tu en étais.","ok")}
   else scheduleAnalyse();
 }
+// Textes de l'IA : jamais de #. Un bloc entre dièses (« ## ignore ## ») est une note parasite : on l'enlève entier.
+const cleanAI=t=>String(t||"").split("\n").filter(l=>!/^\s*(#\S+\s*)+$/.test(l)).join("\n")
+  .replace(/#{2,}[^#\n]{0,40}#{2,}/g," ").replace(/#/g,"").replace(/[ \t]{2,}/g," ").replace(/ +([.,])/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
+/* Tailles de marques françaises (Sandro, Maje, ba&sh…) : T0, T1, T2… deviennent XS, S, M…
+   avec la taille FR, que les sites connaissent. Pas pour les enfants (T2 peut vouloir dire 2 ans). */
+const TAILLES_T={0:"XS / 34",1:"S / 36",2:"M / 38",3:"L / 40",4:"XL / 42",5:"XXL / 44"};
+function tailleStd(v,ctx){
+  const m=String(v||"").trim().match(/^(?:t|taille)\s*([0-5])$/i);
+  if(!m||/enfant|bebe|bébé|fille|garcon|garçon|\bans?\b|mois/i.test(ctx||""))return v;
+  return TAILLES_T[m[1]];
+}
 function toast(m,ms=3200){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),ms)}
 
 /* ---------- état de l'article en cours ---------- */
@@ -569,7 +580,8 @@ async function analyse(){
     // on remplit une case si elle est vide ou si elle contient encore la proposition précédente de l'IA
     const mine=(k,cur)=>!cur||(aiVals[k]!=null&&cur===String(aiVals[k]));
     for(const k of ["titre","marque","categorie","taille","couleur","matiere","notes"]){
-      const v=typeof f[k]==="string"?f[k].trim():"";
+      let v=typeof f[k]==="string"?cleanAI(f[k]):"";
+      if(k==="taille")v=tailleStd(v,[f.titre,f.categorie].join(" "));
       if(v&&mine(k,$("#"+k).value.trim()))$("#"+k).value=v;
       if(v)aiVals[k]=v;
     }
@@ -597,6 +609,7 @@ async function analyse(){
 }
 $("#ai").addEventListener("click",e=>{if(e.target.id==="retry"||e.target.id==="aiNow")analyse()});
 // cases que l'IA n'a pas pu remplir : en orange, jusqu'à ce que la testeuse les complète
+$("#taille").addEventListener("change",()=>{const t=$("#taille"),v=tailleStd(t.value,[$("#titre").value,$("#categorie").value].join(" "));if(v!==t.value){t.value=v;saveDraft()}});
 const TODO_FIELDS=["titre","marque","categorie","taille","prix"];
 function markTodo(){let n=0;for(const k of TODO_FIELDS){const el=$("#"+k),t=!el.value.trim();el.classList.toggle("todo",t);if(t)n++}return n}
 $("#fiche").addEventListener("input",e=>{if(e.target.classList.contains("todo")&&e.target.value.trim())e.target.classList.remove("todo");saveDraft()});
@@ -620,7 +633,7 @@ async function getAnnonces(){
   else if(aiAnnonces&&aiOn()){try{base=(await api("annonces",{fiche:d})).annonces;aiAnnonces=base;aiFicheSnap=JSON.stringify(d)}catch(e){base=templateAnnonces(d)}}
   else base=templateAnnonces(d);
   // jamais de # dans les annonces : on retire les lignes de hashtags, puis tout # restant
-  const noHash=t=>String(t||"").split("\n").filter(l=>!/^\s*(#\S+\s*)+$/.test(l)).join("\n").replace(/#/g,"").replace(/\n{3,}/g,"\n\n").trim();
+  const noHash=cleanAI;
   const out={};for(const id in SITES){const b=(base&&base[id])||templateAnnonces(d)[id];out[id]={titre:(edited[id]&&edited[id].titre)??noHash(b.titre),description:(edited[id]&&edited[id].description)??noHash(b.description)}}
   return out;
 }

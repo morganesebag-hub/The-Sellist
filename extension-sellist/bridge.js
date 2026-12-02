@@ -14,10 +14,21 @@ function announce() {
 }
 announce();
 
+// Listings published from this browser (see background.js), for the "Mes articles" list.
+// Only article id, site, date and the listing's link: nothing else is shared.
+function sendPublished(log) {
+  if (Array.isArray(log) && log.length) window.postMessage({ source: "sellist-app-ext", type: "PUBLISHED_LIST", list: log }, "*");
+}
+try {
+  chrome.storage.local.get("pubLog").then((r) => sendPublished(r.pubLog)).catch(() => {});
+  chrome.storage.onChanged.addListener((ch, area) => { if (live() && area === "local" && ch.pubLog) sendPublished(ch.pubLog.newValue); });
+} catch (e) {}
+
 window.addEventListener("message", (e) => {
   if (!live()) return;
   if (e.source !== window || !e.data || e.data.source !== "sellist-app") return;
   if (e.data.type === "PING") { announce(); return; }
+  if (e.data.type === "GET_PUBLISHED") { chrome.storage.local.get("pubLog").then((r) => sendPublished(r.pubLog)).catch(() => {}); return; }
   if (e.data.type === "CHECK_BRAND") {
     const done = (r) => window.postMessage({ source: "sellist-app-ext", type: "BRAND_RESULT", id: e.data.id, ...(r || { statut: "?" }) }, "*");
     try { chrome.runtime.sendMessage({ type: "CHECK_BRAND", marque: e.data.marque }, (r) => done(chrome.runtime.lastError ? null : r)); }

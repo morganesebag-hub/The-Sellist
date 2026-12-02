@@ -15,7 +15,7 @@
     const site = /vinted\./.test(location.hostname) ? "Vinted" : /vestiairecollective\./.test(location.hostname) ? "Vestiaire" : /leboncoin\./.test(location.hostname) ? "Leboncoin" : "";
     const afterSubmit = job.submitAt && Date.now() - job.submitAt < 10 * 60 * 1000;
     if (site && (afterSubmit || (site === "Vinted" && /^\/items\/\d+/.test(location.pathname))))
-      try { chrome.runtime.sendMessage({ type: "PUBLISHED", site }); } catch (e) {}
+      try { chrome.runtime.sendMessage({ type: "PUBLISHED", site, url: site === "Vinted" && /^\/items\/\d+/.test(location.pathname) ? location.origin + location.pathname : "" }); } catch (e) {}
     else if (!job.formAt && !job.submitAt && job.url) loginThenBack(job);
     return;
   }
@@ -191,7 +191,9 @@
   function published() {
     if (reported || !SITE_NAME) return;
     reported = true;
-    try { chrome.runtime.sendMessage({ type: "PUBLISHED", site: SITE_NAME }); } catch (e) {}
+    // the listing's own page, when the site shows it (Vinted: /items/123…)
+    const url = vinted && /^\/items\/\d+/.test(location.pathname) ? location.origin + location.pathname : "";
+    try { chrome.runtime.sendMessage({ type: "PUBLISHED", site: SITE_NAME, url }); } catch (e) {}
     try { root.getElementById("st").textContent = "Bravo, ton annonce est en ligne !"; } catch (e) {}
   }
   // Vestiaire shows its confirmation as a step of the same page: #/confirmation

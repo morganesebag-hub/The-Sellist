@@ -78,3 +78,7 @@ Read only: nothing was saved or published.
 - On install or update, background.js adds bridge.js to The Sellist tabs already open (`chrome.scripting.executeScript`), so the page sees the extension without a reload. A copy of the bridge left from the previous version stops answering (`chrome.runtime.id` is gone); 0.5.10 copies still answer FILL with an error, so the page waits 1.5 s for a better answer before using an error.
 - Not logged in: when the job tab is on a non-form page before the form was ever seen (`job.formAt`), filler.js shows a short message on login pages (path/host has login, signin, connexion, auth… or a password field), and otherwise sends the tab back to `job.url` (twice at most, `job.back`). Not tested on a logged-out session.
 
+
+## 2026-12-02 · Mes articles (0.5.12)
+- PUBLISHED now also lands in `chrome.storage.local.pubLog` ({article, site, at, url}, last 300), when the job carries the page's `article` id. The url is kept only for a marketplace link (Vinted `/items/123`; other sites don't show the listing page after publishing).
+- bridge.js posts `PUBLISHED_LIST` to the page on load, on every pubLog change, and when the page sends `GET_PUBLISHED`. The page (index.html, "Mes articles") marks the matching site "en ligne". Sold is always set by hand on the page.

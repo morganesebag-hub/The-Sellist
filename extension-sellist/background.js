@@ -78,11 +78,19 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (msg.type === "PUBLISHED") {
     const key = "job:" + (sender.tab && sender.tab.id);
-    chrome.storage.local.get(key).then(async (r) => {
+    chrome.storage.local.get([key, "pubLog"]).then(async (r) => {
       const job = r[key];
-      if (!job || !job.api || !job.code || (job.publies || []).includes(msg.site)) return;
+      if (!job || (job.publies || []).includes(msg.site)) return;
       job.publies = [...(job.publies || []), msg.site];
       await chrome.storage.local.set({ [key]: job });
+      // for the seller's "Mes articles" list on The Sellist (this browser only; bridge.js passes it on)
+      if (job.article) {
+        const url = /^https:\/\/[a-z0-9.-]*(vinted\.fr|leboncoin\.fr|vestiairecollective\.com)\//.test(msg.url || "") ? msg.url : "";
+        const log = (r.pubLog || []).filter((p) => !(p.article === job.article && p.site === msg.site));
+        log.push({ article: job.article, site: msg.site, at: Date.now(), url });
+        await chrome.storage.local.set({ pubLog: log.slice(-300) });
+      }
+      if (!job.api || !job.code) return;
       try {
         await fetch(job.api.replace(/\/$/, "") + "/evenement", {
           method: "POST", headers: { "Content-Type": "application/json" },

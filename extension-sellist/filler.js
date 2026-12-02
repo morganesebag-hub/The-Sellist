@@ -42,7 +42,7 @@
     }
     if ((job.back || 0) >= 2) return;
     try { chrome.runtime.sendMessage({ type: "BACK_TO_FORM" }); } catch (e) {}
-    location.href = job.url;
+    if (/^https:\/\/[a-z0-9.-]*(vinted\.fr|leboncoin\.fr|vestiairecollective\.com)\//.test(job.url)) location.href = job.url;
   }
 
   // ---------- which field is which ----------

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "The Sellist · Publier",
-  "version": "0.5.12",
+  "version": "0.5.13",
   "description": "Remplit tes annonces Vinted, Leboncoin et Vestiaire Collective depuis The Sellist. Tu vérifies, tu publies.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -27,7 +27,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://morganesebag-hub.github.io/*",
+        "https://morganesebag-hub.github.io/The-Sellist/*",
         "http://localhost/*",
         "http://127.0.0.1/*"
       ],
@@ -70,7 +70,7 @@
   "host_permissions": [
     "https://the-sellist-ia.morgane-sebag.workers.dev/*",
     "https://apiv2.vestiairecollective.com/*",
-    "https://morganesebag-hub.github.io/*",
+    "https://morganesebag-hub.github.io/The-Sellist/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
   ]

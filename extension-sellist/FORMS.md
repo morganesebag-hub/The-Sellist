@@ -82,3 +82,8 @@ Read only: nothing was saved or published.
 ## 2026-12-02 · Mes articles (0.5.12)
 - PUBLISHED now also lands in `chrome.storage.local.pubLog` ({article, site, at, url}, last 300), when the job carries the page's `article` id. The url is kept only for a marketplace link (Vinted `/items/123`; other sites don't show the listing page after publishing).
 - bridge.js posts `PUBLISHED_LIST` to the page on load, on every pubLog change, and when the page sends `GET_PUBLISHED`. The page (index.html, "Mes articles") marks the matching site "en ligne". Sold is always set by hand on the page.
+
+## 2026-12-02 · security (0.5.13)
+- bridge.js now runs only on `https://morganesebag-hub.github.io/The-Sellist/*` (and localhost for previews), not on every github.io page.
+- background.js takes FILL only from that page (`sender.url`), and never trusts the page for addresses: `job.url` is always the site's own form URL (the tab is sent back there after login), `job.api` is always the real server. filler.js also checks the address before redirecting.
+- 0.5.12 never got the article id from the page, so `pubLog` stayed empty: the page now sends `article` in the job.

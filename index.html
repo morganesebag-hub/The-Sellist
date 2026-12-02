@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F5F3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' https://the-sellist-ia.morgane-sebag.workers.dev https://cdn.jsdelivr.net blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>The Sellist</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -551,10 +553,23 @@ const toDataUrl=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=
    chacune dans un worker ; si les workers échouent, conversion une par une dans la page. */
 const HEIC_LIB="https://cdn.jsdelivr.net/npm/heic-to@1.6.6/dist/iife/heic-to.js";
 const isHeic=f=>/image\/hei[cf]/i.test(f.type)||/\.hei[cf]$/i.test(f.name||"");
-let heicWorkerUrl=null,heicPage=null;
-function heicInWorker(f){
+// empreinte du fichier attendu : s'il a été modifié sur le CDN, on ne l'exécute pas
+const HEIC_SHA384="ZUCbebcZz1ccUd6VJI4E3dszgWBQOaMQYQ2Tfh7zp+LY0Wf15c9USciIQPWwXRSC";
+let heicLibUrl=null,heicWorkerUrl=null,heicPage=null;
+function heicLib(){
+  if(!heicLibUrl)heicLibUrl=(async()=>{
+    const r=await fetch(HEIC_LIB,{credentials:"omit"});if(!r.ok)throw new Error("heic "+r.status);
+    const buf=await r.arrayBuffer();
+    const h=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-384",buf))));
+    if(h!==HEIC_SHA384)throw new Error("heic: fichier inattendu");
+    return URL.createObjectURL(new Blob([buf],{type:"text/javascript"}));
+  })().catch(e=>{heicLibUrl=null;throw e});
+  return heicLibUrl;
+}
+async function heicInWorker(f){
+  const lib=await heicLib();
   if(!heicWorkerUrl)heicWorkerUrl=URL.createObjectURL(new Blob([`self.document={createElement:()=>{const c=new OffscreenCanvas(1,1);c.toBlob=(cb,t,q)=>c.convertToBlob({type:t,quality:q}).then(cb,()=>cb(null));return c}};
-importScripts("${HEIC_LIB}");
+importScripts("${lib}");
 onmessage=async e=>{try{postMessage({b:await HeicTo({blob:e.data,type:"image/jpeg",quality:.9})})}catch(err){postMessage({err:String(err&&err.message||err)})}}`],{type:"text/javascript"}));
   return new Promise((res,rej)=>{let w;try{w=new Worker(heicWorkerUrl)}catch(e){rej(e);return}
     const end=(fn,v)=>{w.terminate();fn(v)};
@@ -562,8 +577,8 @@ onmessage=async e=>{try{postMessage({b:await HeicTo({blob:e.data,type:"image/jpe
     w.postMessage(f)});
 }
 function heicOnPage(f){
-  if(!heicPage)heicPage=new Promise((res,rej)=>{const s=document.createElement("script");s.src=HEIC_LIB;
-    s.onload=()=>window.HeicTo?res(window.HeicTo):rej();s.onerror=()=>{heicPage=null;rej()};document.head.appendChild(s)});
+  if(!heicPage)heicPage=heicLib().then(lib=>new Promise((res,rej)=>{const s=document.createElement("script");s.src=lib;
+    s.onload=()=>window.HeicTo?res(window.HeicTo):rej();s.onerror=()=>{heicPage=null;rej()};document.head.appendChild(s)})).catch(e=>{heicPage=null;throw e});
   return heicPage.then(conv=>conv({blob:f,type:"image/jpeg",quality:.9}));
 }
 async function readable(f){
@@ -672,6 +687,7 @@ async function analyse(){
   }catch(e){
     if(e.erreur==="limite"){quota.restants=0;renderQuota();limitReached();aiStatus("Tu as utilisé tous tes articles de test. Tu peux encore remplir la fiche à la main.")}
     else if(e.erreur==="code"){store.del("ts-code");askCode();aiStatus("Entre ton code testeuse pour que l’IA remplisse ta fiche.")}
+    else if(e.erreur==="trop")aiStatus("L’IA a beaucoup travaillé pour toi aujourd’hui : elle reprend demain. En attendant, remplis la fiche à la main.","err");
     else aiStatus(`L’IA n’a pas pu lire tes photos. <button class="linkbtn" type="button" id="retry">Réessayer</button> ou remplis la fiche à la main.`,"err");
   }finally{
     $("#fiche").classList.remove("busy");aiBusy=false;
@@ -727,7 +743,7 @@ const desktop=()=>!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&
 function chosenSites(){return [...document.querySelectorAll("#sites input:checked")].map(i=>i.value)}
 /* Version de l'extension installée (annoncée par bridge.js depuis la 0.5.6 ; avant, rien).
    À mettre à jour à chaque nouvelle version publiée de l'extension. */
-const EXT_VERSION="0.5.12";
+const EXT_VERSION="0.5.13";
 const extOutdated=()=>{
   const v=(document.documentElement.dataset.sellistVersion||"0").split(".").map(Number),w=EXT_VERSION.split(".").map(Number);
   for(let i=0;i<3;i++){if((v[i]||0)!==(w[i]||0))return (v[i]||0)<(w[i]||0)}
@@ -824,7 +840,7 @@ $("#fillBtn").addEventListener("click",async()=>{
     for(const id of ids){
       const r=await sendFill({site:id,url:SITES[id].url,fiche:{...d,prix:Math.round(prix)},
         titre:ann[id].titre,description:ann[id].description,prix:Math.round(prix),champs:[],photos:imgs,
-        code:API_URL?code():"",api:API_URL});
+        code:API_URL?code():"",api:API_URL,article});
       if(!r.ok){toast(r.error||RELOAD_MSG,8000);return}
       await wait(400);
     }
@@ -933,8 +949,9 @@ async function gotPublished(list){
   for(const p of list||[]){
     const a=artById(p.article),id=BYNAME[p.site];if(!a||!id)continue;
     const s=a.sites[id]=a.sites[id]||{};
-    if(!s.publie){s.publie=p.at||Date.now();ch=true}
-    if(p.url&&s.url!==p.url){s.url=p.url;ch=true}
+    if(!s.publie){s.publie=Number(p.at)>0?Number(p.at):Date.now();ch=true}
+    const url=/^https:\/\/[a-z0-9.-]*(vinted\.fr|leboncoin\.fr|vestiairecollective\.com)\/[^\s"'<>]*$/.test(p.url||"")?p.url:"";
+    if(url&&s.url!==url){s.url=url;ch=true}
   }
   if(ch)saveArts();
 }

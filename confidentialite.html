@@ -49,7 +49,7 @@ a{color:var(--vert)}
     <h2>Comment se passe le test</h2>
     <ul>
       <li><strong>Sur ordinateur, dans Google Chrome.</strong> L’extension qui remplit tes annonces ne s’installe que là. Sur téléphone ou tablette, The Sellist t’affiche seulement un message pour passer sur ton ordinateur.</li>
-      <li><strong>10 articles par testeuse.</strong> Un article compte au moment où l’IA analyse ses photos pour la première fois. Ajouter d’autres photos ensuite, recharger la page, relancer le remplissage ou te connecter à un site ne compte pas un article de plus.</li>
+      <li><strong>10 articles par testeuse.</strong> Un article compte au moment où l’IA analyse ses photos pour la première fois. Ajouter d’autres photos ensuite, recharger la page, relancer le remplissage, te connecter à un site ou rouvrir l’article depuis « Mes articles » ne compte pas un article de plus. Pour éviter les abus, l’IA travaille au plus 60 fois par jour pour chaque code (analyses et textes compris) : largement assez pour le test.</li>
       <li><strong>Un article préparé reste sur l’ordinateur où tu l’as commencé.</strong> Si tu le recommences sur un autre appareil, l’analyse compte un nouvel article.</li>
       <li><strong>Un code par personne.</strong> Pour faire tester quelqu’un sur ton ordinateur, crée-lui son propre profil Chrome : elle y entre son code testeuse et se connecte à ses propres comptes. Sinon, ses annonces partiraient sur tes comptes.</li>
       <li><strong>Vestiaire Collective n’accepte que la mode</strong> (vêtements, chaussures, sacs, accessoires, bijoux, montres) <strong>et certaines marques.</strong> Pour les autres articles ou marques, The Sellist te prévient et remplit seulement tes autres sites.</li>
@@ -68,7 +68,7 @@ a{color:var(--vert)}
     <h2>Ce qu’on collecte</h2>
     <ul>
       <li><strong>Ton code testeuse.</strong> Il remplace un compte. Le serveur ne connaît pas ton nom : seule Morgane sait à qui elle a donné quel code.</li>
-      <li><strong>Ce que tu fais avec The Sellist</strong> : article analysé, remplissage lancé (sur quel site), annonce publiée (sur quel site), article vendu quand tu l’indiques (sur quel site, en combien de jours, à quel prix), avec la date et le temps mis à préparer l’annonce. Jamais le contenu de tes annonces.</li>
+      <li><strong>Ce que tu fais avec The Sellist</strong> : ton accord pour participer (avec sa date), article analysé, remplissage lancé (sur quel site), annonce publiée (sur quel site), article vendu quand tu l’indiques (sur quel site, en combien de jours, à quel prix), avec la date et le temps mis à préparer l’annonce. Jamais le contenu de tes annonces.</li>
       <li><strong>Ta réponse</strong> si tu atteins la limite de 10 articles et qu’on te propose la suite, ton <strong>avis après ta première publication</strong> (comment ça s’est passé, et ce qui t’a bloquée si tu le racontes), et <strong>ton e-mail</strong> si tu demandes à être prévenue du lancement. Il ne sert qu’à ça.</li>
     </ul>
     <p>On ne collecte ni tes mots de passe, ni tes identifiants Vinted, Leboncoin ou Vestiaire Collective, ni tes conversations avec les acheteurs.</p>
@@ -95,10 +95,10 @@ a{color:var(--vert)}
   <section>
     <h2>L’extension Chrome</h2>
     <ul>
-      <li>Elle n’agit que sur la page « vendre un article » de Vinted, Leboncoin et Vestiaire Collective, quand tu lances le remplissage depuis The Sellist.</li>
+      <li>Elle n’agit que sur la page « vendre un article » de Vinted, Leboncoin et Vestiaire Collective, quand tu lances le remplissage depuis The Sellist. Elle n’accepte de demandes que de la page The Sellist.</li>
       <li>Si tu n’es pas encore connectée à un site, elle affiche un petit message sur sa page de connexion, puis te ramène au formulaire de l’annonce. Elle ne lit pas ce que tu tapes pour te connecter.</li>
-      <li>Elle garde ton annonce dans ton navigateur le temps de la remplir, puis l’efface (à la fermeture de l’onglet, ou au plus tard après 30 minutes).</li>
-      <li>Elle ne lit pas tes mots de passe et ne clique jamais sur « Publier » à ta place.</li>
+      <li>Elle garde ton annonce dans ton navigateur le temps de la remplir, puis l’efface (à la fermeture de l’onglet, ou au plus tard après 30 minutes). Elle garde seulement, pour « Mes articles », la liste de tes annonces publiées : site, date et lien de l’annonce. Elle est effacée si tu supprimes l’extension.</li>
+      <li>Elle ne lit pas tes mots de passe et ne clique jamais sur « Publier » à ta place. Après ton clic sur « Publier », elle regarde seulement si la page du site confirme que l’annonce est en ligne.</li>
       <li>Pour Vestiaire Collective, elle télécharge la liste publique des marques que Vestiaire accepte, pour te prévenir avant d’ouvrir le site. Ta marque est vérifiée dans ton navigateur et n’est envoyée nulle part.</li>
       <li>Quand tu publies, elle signale juste « annonce publiée sur tel site » au serveur, avec ton code. Elle le dit aussi à la page The Sellist ouverte sur ton ordinateur, avec le lien de l’annonce quand le site l’affiche, pour cocher « en ligne » dans Mes articles.</li>
     </ul>
@@ -106,14 +106,14 @@ a{color:var(--vert)}
 
   <section>
     <h2>Pourquoi</h2>
-    <p>Pour faire fonctionner le service (remplir ta fiche, respecter ta limite de 10 articles) et pour comprendre si The Sellist fait vraiment gagner du temps. Rien n’est vendu ni utilisé pour de la publicité.</p>
+    <p>Pour faire fonctionner le service (remplir ta fiche, respecter ta limite de 10 articles) et pour comprendre si The Sellist fait vraiment gagner du temps. Rien n’est vendu ni utilisé pour de la publicité. Tout repose sur ton accord, donné en cochant la case au début du test : tu peux le retirer quand tu veux.</p>
   </section>
 
   <section>
     <h2>Qui y a accès, et où</h2>
     <ul>
       <li>Morgane, dans un tableau privé (Google Sheets).</li>
-      <li>Les prestataires techniques, uniquement pour faire tourner le service : Anthropic (l’IA), Cloudflare (le serveur et le compteur d’articles), Google (le tableau de suivi), GitHub (l’hébergement du site). Certains sont situés hors de l’Union européenne.</li>
+      <li>Les prestataires techniques, uniquement pour faire tourner le service : Anthropic (l’IA), Cloudflare (le serveur et le compteur d’articles), Google (le tableau de suivi, et les polices d’écriture du site), GitHub (l’hébergement du site), jsDelivr (l’outil qui convertit les photos iPhone, sur ton ordinateur : tes photos ne lui sont pas envoyées). Certains sont situés hors de l’Union européenne.</li>
     </ul>
   </section>
 

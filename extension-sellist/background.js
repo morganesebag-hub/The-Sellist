@@ -48,15 +48,22 @@ async function checkVestiaireBrand(marque) {
   } catch (e) { return { statut: "?" }; }
 }
 
+// Only The Sellist's own page may ask for a listing (the bridge runs there and nowhere else),
+// and only the real server receives "annonce publiée".
+const APP_PAGE = /^(https:\/\/morganesebag-hub\.github\.io\/The-Sellist\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/)/;
+const SERVER = "https://the-sellist-ia.morgane-sebag.workers.dev";
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === "CHECK_BRAND") {
     checkVestiaireBrand(msg.marque).then(reply);
     return true;
   }
   if (msg.type === "FILL") {
-    const job = msg.job || {};
-    const url = SITES[job.site];
+    if (sender.id !== chrome.runtime.id || !APP_PAGE.test(sender.url || "")) { reply({ ok: false, error: "Page non reconnue." }); return; }
+    const url = SITES[(msg.job || {}).site];
     if (!url) { reply({ ok: false, error: "Site non pris en charge." }); return; }
+    // the tab may be sent back to this address after login: never take it from the page
+    const job = { ...msg.job, url, api: msg.job.api ? SERVER : "", code: String(msg.job.code || "").slice(0, 20), article: String(msg.job.article || "").slice(0, 40) };
     chrome.tabs.create({ url }, async (tab) => {
       try {
         await cleanOld();
@@ -130,7 +137,7 @@ chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.local.remove("job:" 
 
 // Installed or updated while The Sellist is open: Chrome doesn't add the bridge to pages
 // already open, so add it now. The page then sees the extension without being reloaded.
-const APP_URLS = ["https://morganesebag-hub.github.io/*", "http://localhost/*", "http://127.0.0.1/*"];
+const APP_URLS = ["https://morganesebag-hub.github.io/The-Sellist/*", "http://localhost/*", "http://127.0.0.1/*"];
 chrome.runtime.onInstalled.addListener(async () => {
   try {
     for (const t of await chrome.tabs.query({ url: APP_URLS }))

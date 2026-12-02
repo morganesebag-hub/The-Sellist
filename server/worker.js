@@ -23,6 +23,7 @@ const ALLOWED_ORIGINS = [
 const API = "https://api.anthropic.com/v1/messages";
 const MAX_IMAGES = 6;
 const MAX_BODY = 8 * 1024 * 1024; // 8 Mo
+const MAX_IA_JOUR = 60; // appels à Claude par code et par jour (analyses, nouvelles analyses et textes)
 
 export default {
   async fetch(request, env, ctx) {
@@ -57,6 +58,11 @@ export default {
     try {
       if (path === "/statut") {
         return reply({ restants: quota.restants, limite: quota.limite });
+      }
+
+      if ((path === "/analyse" || path === "/annonces") && !(await iaDuJour(env, code))) {
+        log("limite du jour", path.slice(1));
+        return reply({ erreur: "trop" }, 429);
       }
 
       if (path === "/analyse") {
@@ -117,9 +123,23 @@ async function saveQuota(env, code, q) {
   await env.QUOTAS.put("q:" + code, JSON.stringify(data));
 }
 
+// Les nouvelles analyses d'un même article et les textes réécrits sont gratuits : on les plafonne
+// par jour, pour qu'un code ne puisse pas faire tourner l'IA sans fin.
+async function iaDuJour(env, code) {
+  const k = "j:" + code + ":" + new Date().toISOString().slice(0, 10);
+  let n = 0;
+  try { n = Number(await env.QUOTAS.get(k)) || 0; } catch (e) {}
+  if (n >= MAX_IA_JOUR) return false;
+  try { await env.QUOTAS.put(k, String(n + 1), { expirationTtl: 2 * 86400 }); } catch (e) {}
+  return true;
+}
+
 // ---------- suivi Google Sheet (facultatif) ----------
+// Un texte qui commence par = + - @ serait lu comme une formule par le Sheet : on le neutralise.
+const cellule = (v) => typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
 async function sendToSheet(env, row) {
   if (!env.SHEET_URL) return;
+  row = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, cellule(v)]));
   try {
     await fetch(env.SHEET_URL, {
       method: "POST",

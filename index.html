@@ -152,6 +152,11 @@ details.texts summary{cursor:pointer;font-weight:500;color:var(--muted);font-siz
 input.todo,select.todo{border-color:var(--warn);background:var(--surface)}
 .foot{max-width:760px;margin:0 auto;padding:0 16px 32px;font-size:13px;color:var(--muted)}
 .foot a{color:var(--muted)}
+.extshot{margin:14px 0 0}
+.extshot svg{display:block;width:100%;height:auto;max-width:560px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.extshot figcaption{margin-top:6px}
+.badge{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#C2185B;color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
+#openExtHelp{display:block;margin-top:6px}
 .contact-btn{position:fixed;right:16px;bottom:16px;z-index:40;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:600;background:var(--vert);color:var(--vert-ink);box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer}
 .contact-panel{position:fixed;right:16px;bottom:72px;z-index:41;width:min(340px,calc(100vw - 32px));background:var(--surface);border-radius:16px;padding:16px;box-shadow:0 16px 48px rgba(0,0,0,.25)}
 .contact-panel.hidden{display:none}
@@ -322,11 +327,44 @@ input.todo,select.todo{border-color:var(--warn);background:var(--surface)}
           <p class="note" style="margin-top:4px">Elle remplit mieux tes annonces. 1 minute pour la mettre à jour.</p>
           <ol>
             <li><a class="btn go" href="the-sellist-publier.zip" download>Télécharger la nouvelle version</a> puis double-clique sur le fichier pour le décompresser.</li>
-            <li><button class="btn" type="button" data-copy="chrome://extensions">Copier l’adresse des extensions</button> puis colle-la dans la barre d’adresse d’un nouvel onglet.</li>
-            <li>Sur « The Sellist · Publier », clique sur <strong>Supprimer</strong>.</li>
-            <li>Clique sur <strong>Charger l’extension non empaquetée</strong> et choisis le nouveau dossier <code>extension-sellist</code>.</li>
+            <li><button class="btn" type="button" id="openExtBtn">Ouvrir la page des extensions</button> <span class="note" id="openExtHelp">Si rien ne s’ouvre, l’adresse est copiée : ouvre un nouvel onglet (Cmd+T), colle (Cmd+V) et appuie sur Entrée.</span></li>
+            <li>Sur « The Sellist · Publier », clique sur <strong>Supprimer</strong> <span class="badge">3</span>.</li>
+            <li>En haut à gauche, clique sur <strong>Charger l’extension non empaquetée</strong> <span class="badge">4</span> et choisis le nouveau dossier <code>extension-sellist</code>.</li>
             <li>Reviens ici : la page reconnaît l’extension toute seule.</li>
           </ol>
+          <figure class="extshot">
+            <svg viewBox="0 0 560 250" role="img" aria-labelledby="extshotT">
+              <title id="extshotT">La page des extensions de Chrome : en haut à gauche le bouton « Charger l’extension non empaquetée » (4), et sur la carte The Sellist le bouton « Supprimer » (3).</title>
+              <rect x="0.5" y="0.5" width="559" height="249" rx="10" fill="#F8F9FA" stroke="#DADCE0"/>
+              <path d="M0.5 10.5a10 10 0 0 1 10-10h539a10 10 0 0 1 10 10V44H0.5z" fill="#FFFFFF"/>
+              <line x1="0" y1="44" x2="560" y2="44" stroke="#DADCE0"/>
+              <g fill="#5F6368"><rect x="18" y="16" width="16" height="2" rx="1"/><rect x="18" y="21" width="16" height="2" rx="1"/><rect x="18" y="26" width="16" height="2" rx="1"/></g>
+              <text x="46" y="28" font-size="15" fill="#202124">Extensions</text>
+              <text x="395" y="27" font-size="11.5" fill="#202124">Mode développeur</text>
+              <rect x="500" y="15" width="30" height="16" rx="8" fill="#8AB4F8"/><circle cx="522" cy="23" r="7" fill="#1A73E8"/>
+              <rect x="12" y="54" width="244" height="28" rx="6" fill="#FFFFFF" stroke="#C2185B" stroke-width="2.5"/>
+              <text x="24" y="72" font-size="11.5" fill="#1A73E8">Charger l’extension non empaquetée</text>
+              <rect x="272" y="54" width="166" height="28" rx="6" fill="#FFFFFF" stroke="#DADCE0"/><text x="284" y="72" font-size="11.5" fill="#1A73E8">Empaqueter l’extension</text>
+              <rect x="446" y="54" width="102" height="28" rx="6" fill="#FFFFFF" stroke="#DADCE0"/><text x="458" y="72" font-size="11.5" fill="#1A73E8">Mettre à jour</text>
+              <circle cx="256" cy="54" r="11" fill="#C2185B"/><text x="256" y="58.5" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+              <rect x="12" y="98" width="290" height="140" rx="8" fill="#FFFFFF" stroke="#DADCE0"/>
+              <rect x="26" y="112" width="34" height="34" rx="8" fill="#5B2149"/><text x="43" y="134" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">S</text>
+              <text x="72" y="125" font-size="13" font-weight="700" fill="#202124">The Sellist · Publier</text>
+              <text x="72" y="141" font-size="11" fill="#5F6368">0.5.13</text>
+              <rect x="26" y="158" width="250" height="7" rx="3.5" fill="#E8EAED"/><rect x="26" y="171" width="180" height="7" rx="3.5" fill="#E8EAED"/>
+              <line x1="12" y1="192" x2="302" y2="192" stroke="#E8EAED"/>
+              <rect x="22" y="202" width="62" height="26" rx="6" fill="#FFFFFF" stroke="#DADCE0"/><text x="53" y="219" font-size="11.5" fill="#1A73E8" text-anchor="middle">Détails</text>
+              <rect x="92" y="202" width="90" height="26" rx="6" fill="#FFFFFF" stroke="#C2185B" stroke-width="2.5"/><text x="137" y="219" font-size="11.5" fill="#1A73E8" text-anchor="middle">Supprimer</text>
+              <circle cx="182" cy="202" r="11" fill="#C2185B"/><text x="182" y="206.5" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+              <path d="M240 208a7 7 0 1 0 2 5" fill="none" stroke="#9AA0A6" stroke-width="2"/><path d="M237 205l4 3-4 3z" fill="#9AA0A6"/>
+              <rect x="258" y="207" width="30" height="16" rx="8" fill="#8AB4F8"/><circle cx="280" cy="215" r="7" fill="#1A73E8"/>
+              <rect x="314" y="98" width="234" height="140" rx="8" fill="#FFFFFF" stroke="#E8EAED"/>
+              <rect x="328" y="112" width="34" height="34" rx="8" fill="#E8EAED"/><rect x="374" y="116" width="120" height="9" rx="4.5" fill="#E8EAED"/><rect x="374" y="134" width="40" height="7" rx="3.5" fill="#F1F3F4"/>
+              <rect x="328" y="158" width="200" height="7" rx="3.5" fill="#F1F3F4"/><rect x="328" y="171" width="150" height="7" rx="3.5" fill="#F1F3F4"/>
+              <text x="431" y="222" font-size="10.5" fill="#9AA0A6" text-anchor="middle">tes autres extensions</text>
+            </svg>
+            <figcaption class="note">Ta page ressemblera à ça. Tes autres extensions, s’il y en a, ne changent pas.</figcaption>
+          </figure>
         </div>
         <div class="block hidden" id="vcBlock" role="alert"></div>
         <button class="btn go big" id="fillBtn" type="button">Remplir mes annonces</button>
@@ -1151,6 +1189,17 @@ $("#skipSetup").addEventListener("click",()=>{store.set("ts-setup","passé");ren
 document.querySelectorAll(".siteBtns a").forEach(a=>a.addEventListener("click",()=>a.classList.add("seen")));
 // l'extension s'annonce dès qu'elle est installée (sans recharger) : on lui demande régulièrement
 setInterval(()=>{if(!hasExt()||extOutdated())window.postMessage({source:"sellist-app",type:"PING"},"*");renderSetup()},1500);
+// « Ouvrir la page des extensions » : un site n'a pas le droit d'ouvrir chrome://extensions,
+// c'est l'extension qui l'ouvre (depuis la 0.5.14). Sinon on copie l'adresse.
+let extOpened=null;
+$("#openExtBtn").addEventListener("click",async()=>{
+  const ok=await new Promise(res=>{extOpened=res;window.postMessage({source:"sellist-app",type:"OPEN_EXTENSIONS"},"*");setTimeout(()=>res(false),800)});
+  extOpened=null;
+  if(ok)return;
+  try{await navigator.clipboard.writeText("chrome://extensions");toast("Adresse copiée : ouvre un nouvel onglet (Cmd+T), colle (Cmd+V) et appuie sur Entrée.")}
+  catch(err){toast("Ouvre un nouvel onglet et tape : chrome://extensions")}
+});
+window.addEventListener("message",e=>{if(e.source===window&&e.data&&e.data.source==="sellist-app-ext"&&e.data.type==="EXTENSIONS_OPENED"&&extOpened)extOpened(!!e.data.ok)});
 // boutons « Copier » (adresse des extensions, lien de la page)
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-copy]");if(!b)return;

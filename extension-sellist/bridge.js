@@ -35,6 +35,12 @@ window.addEventListener("message", (e) => {
     catch (err) { done(null); }
     return;
   }
+  if (e.data.type === "OPEN_EXTENSIONS") {
+    const done = (ok) => window.postMessage({ source: "sellist-app-ext", type: "EXTENSIONS_OPENED", ok }, "*");
+    try { chrome.runtime.sendMessage({ type: "OPEN_EXTENSIONS" }, (r) => done(!chrome.runtime.lastError && !!(r && r.ok))); }
+    catch (err) { done(false); }
+    return;
+  }
   if (e.data.type !== "FILL" || !e.data.job) return;
   const reqId = e.data.id;
   const answer = (ok, error) => window.postMessage({ source: "sellist-app-ext", type: "FILL_RESULT", id: reqId, ok, error }, "*");

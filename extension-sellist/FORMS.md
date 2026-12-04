@@ -87,3 +87,6 @@ Read only: nothing was saved or published.
 - bridge.js now runs only on `https://morganesebag-hub.github.io/The-Sellist/*` (and localhost for previews), not on every github.io page.
 - background.js takes FILL only from that page (`sender.url`), and never trusts the page for addresses: `job.url` is always the site's own form URL (the tab is sent back there after login), `job.api` is always the real server. filler.js also checks the address before redirecting.
 - 0.5.12 never got the article id from the page, so `pubLog` stayed empty: the page now sends `article` in the job.
+
+## 2026-12-04 · open the extensions page (0.5.14)
+- The update banner's "Ouvrir la page des extensions" button sends OPEN_EXTENSIONS; background.js opens `chrome://extensions/?id=…` (a web page is not allowed to). Older versions don't answer, so the page copies the address instead. EXT_VERSION in index.html stays 0.5.13: no banner is shown for this small change.

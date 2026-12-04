@@ -58,6 +58,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     checkVestiaireBrand(msg.marque).then(reply);
     return true;
   }
+  if (msg.type === "OPEN_EXTENSIONS") {
+    // a web page cannot open chrome://extensions itself: the update banner asks us
+    if (sender.id !== chrome.runtime.id || !APP_PAGE.test(sender.url || "")) { reply({ ok: false }); return; }
+    chrome.tabs.create({ url: "chrome://extensions/?id=" + chrome.runtime.id }, () => reply({ ok: !chrome.runtime.lastError }));
+    return true;
+  }
   if (msg.type === "FILL") {
     if (sender.id !== chrome.runtime.id || !APP_PAGE.test(sender.url || "")) { reply({ ok: false, error: "Page non reconnue." }); return; }
     const url = SITES[(msg.job || {}).site];

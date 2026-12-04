@@ -12,7 +12,7 @@
 //   SHEET_TOKEN        (secret, facultatif) mot de passe partagé avec ce script
 // Stockage (Worker > Settings > Bindings) : un espace KV nommé QUOTAS.
 //
-// Le site envoie : POST /statut /analyse /annonces /interet  (voir index.html)
+// Le site envoie : POST /statut /analyse /annonces /interet /evenement /contact  (voir index.html)
 // Les photos ne sont pas stockées : elles passent à Claude puis sont oubliées.
 
 const ALLOWED_ORIGINS = [
@@ -24,6 +24,7 @@ const API = "https://api.anthropic.com/v1/messages";
 const MAX_IMAGES = 6;
 const MAX_BODY = 8 * 1024 * 1024; // 8 Mo
 const MAX_IA_JOUR = 60; // appels à Claude par code et par jour (analyses, nouvelles analyses et textes)
+const MAX_MESSAGES_JOUR = 10; // messages de contact par code et par jour
 
 export default {
   async fetch(request, env, ctx) {
@@ -87,6 +88,19 @@ export default {
       if (path === "/interet") {
         const r = body.reponse === "oui" ? "oui" : "non";
         log("intérêt 30 articles", r);
+        return reply({ ok: true });
+      }
+
+      if (path === "/contact") {
+        // message du formulaire de contact : ligne dans le Sheet + e-mail à contact@thesellist.com (envoyé par le script du Sheet)
+        const message = String(body.message || "").trim().slice(0, 1000);
+        if (!message) return reply({ erreur: "vide" }, 400);
+        const cle = `m:${code}:${new Date().toISOString().slice(0, 10)}`;
+        const n = Number(await env.QUOTAS.get(cle)) || 0;
+        if (n >= MAX_MESSAGES_JOUR) return reply({ erreur: "trop" }, 429);
+        await env.QUOTAS.put(cle, String(n + 1), { expirationTtl: 172800 });
+        const email = String(body.email || "").trim().slice(0, 120);
+        log("message", message.slice(0, 200), { message, email });
         return reply({ ok: true });
       }
 

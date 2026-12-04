@@ -152,6 +152,17 @@ details.texts summary{cursor:pointer;font-weight:500;color:var(--muted);font-siz
 input.todo,select.todo{border-color:var(--warn);background:var(--surface)}
 .foot{max-width:760px;margin:0 auto;padding:0 16px 32px;font-size:13px;color:var(--muted)}
 .foot a{color:var(--muted)}
+.contact-btn{position:fixed;right:16px;bottom:16px;z-index:40;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:600;background:var(--vert);color:var(--vert-ink);box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer}
+.contact-panel{position:fixed;right:16px;bottom:72px;z-index:41;width:min(340px,calc(100vw - 32px));background:var(--surface);border-radius:16px;padding:16px;box-shadow:0 16px 48px rgba(0,0,0,.25)}
+.contact-panel.hidden{display:none}
+.contact-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.contact-head button{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 6px}
+.contact-panel label{display:block;font-size:14px;font-weight:600;margin:8px 0 4px}
+.contact-panel .opt{font-weight:400;color:var(--muted)}
+.contact-panel textarea,.contact-panel input{width:100%}
+.contact-panel .btn{width:100%;margin-top:6px}
+.contact-panel .err{color:var(--warn);font-size:14px;min-height:1.2em;margin:6px 0 0}
+.contact-panel p{font-size:15px;margin:0}
 
 /* onglets et Mes articles / Statistiques */
 .tabs{display:flex;gap:6px;margin:0 0 22px;border-bottom:1px solid var(--line);overflow-x:auto}
@@ -351,7 +362,18 @@ input.todo,select.todo{border-color:var(--warn);background:var(--surface)}
   </section>
   </div>
 </main>
-<footer class="foot">The Sellist · version de test · <a href="confidentialite.html">Confidentialité</a></footer>
+<footer class="foot">The Sellist · version de test · <a href="#" id="contactLink">Contact</a> · <a href="confidentialite.html">Confidentialité</a></footer>
+<button class="contact-btn" id="contactBtn" type="button" aria-expanded="false" aria-controls="contactPanel">Contact</button>
+<div class="contact-panel hidden" id="contactPanel" role="dialog" aria-label="Écrire à The Sellist">
+  <div class="contact-head"><strong>Une question, une idée ?</strong><button type="button" id="contactClose" aria-label="Fermer">×</button></div>
+  <form id="contactForm" novalidate>
+    <label for="contactMsg">Ton message</label><textarea id="contactMsg" maxlength="1000" rows="4"></textarea>
+    <label for="contactMail">Ton e-mail <span class="opt">(pour que je te réponde)</span></label><input id="contactMail" type="email" autocomplete="email" maxlength="120">
+    <p class="err" id="contactErr" aria-live="polite"></p>
+    <button class="btn go" id="contactSend" type="submit">Envoyer</button>
+  </form>
+  <p class="hidden" id="contactMailOnly">Écris-moi à <a href="mailto:contact@thesellist.com">contact@thesellist.com</a>, je te réponds au plus vite.</p>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -1074,6 +1096,33 @@ function askSold(a){
   m.addEventListener("click",e=>{if(e.target===m||e.target.closest('[data-r="close"]'))m.remove()});
 }
 addEventListener("hashchange",()=>showView(location.hash.slice(1),false));
+
+/* ---------- contact : petit panneau sur le côté → serveur → Sheet + e-mail à contact@thesellist.com ---------- */
+const CONTACT_MAIL="contact@thesellist.com";
+function toggleContact(open){
+  const p=$("#contactPanel"),btn=$("#contactBtn");
+  open=open===undefined?p.classList.contains("hidden"):open;
+  p.classList.toggle("hidden",!open);btn.setAttribute("aria-expanded",open);
+  if(!open)return;
+  const viaApi=!!(API_URL&&code());
+  $("#contactForm").classList.toggle("hidden",!viaApi);$("#contactMailOnly").classList.toggle("hidden",viaApi);
+  $("#contactErr").textContent="";
+  if(viaApi)$("#contactMsg").focus();
+}
+$("#contactBtn").addEventListener("click",()=>toggleContact());
+$("#contactLink").addEventListener("click",e=>{e.preventDefault();toggleContact(true)});
+$("#contactClose").addEventListener("click",()=>toggleContact(false));
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#contactPanel").classList.contains("hidden"))toggleContact(false)});
+$("#contactForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const msg=$("#contactMsg").value.trim(),email=$("#contactMail").value.trim(),btn=$("#contactSend");
+  if(!msg){$("#contactErr").textContent="Écris ton message avant d’envoyer.";return}
+  if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$("#contactErr").textContent="Ton e-mail ne semble pas complet.";return}
+  btn.disabled=true;btn.textContent="Envoi…";$("#contactErr").textContent="";
+  try{await api("contact",{message:msg,email});$("#contactMsg").value="";toggleContact(false);toast("Message envoyé, merci ! Je te réponds vite.")}
+  catch(err){$("#contactErr").innerHTML=(err&&err.erreur==="trop"?"Tu as envoyé beaucoup de messages aujourd’hui.":"Le message n’est pas parti.")+` Écris-moi à <a href="mailto:${CONTACT_MAIL}">${CONTACT_MAIL}</a>.`}
+  finally{btn.disabled=false;btn.textContent="Envoyer"}
+});
 
 /* ---------- avant le premier article : code, extension, comptes ----------
    Une liste de 3 étapes qui se cochent toutes seules ; seule la prochaine est ouverte.

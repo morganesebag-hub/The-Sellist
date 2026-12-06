@@ -491,7 +491,7 @@ const DB={p:null,
   open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open("sellist",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async run(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction("kv",mode);const r=fn(t.objectStore("kv"));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})},
   get(k){return this.run("readonly",s=>s.get(k))},set(k,v){return this.run("readwrite",s=>s.put(v,k))},del(k){return this.run("readwrite",s=>s.delete(k))}};
-const snapshot=()=>({at:Date.now(),article,counted,aiVals,lastKeys,startedAt,aiAnnonces,aiFicheSnap,edited,fiche:readFiche(),
+const snapshot=()=>({at:Date.now(),article,counted,aiVals,lastKeys,startedAt,workMs,workLast,timed,aiAnnonces,aiFicheSnap,edited,fiche:readFiche(),
   photos:photos.map(p=>({key:p.key,blob:p.blob})),filled:!$("#after").classList.contains("hidden")});
 /* Chaque article de « Mes articles » garde aussi ses photos et sa fiche (clé « art:<id> ») :
    on peut le rouvrir plus tard pour le publier sur un autre site, sans le recompter. */
@@ -508,7 +508,8 @@ function saveDraft(){
 }
 function applyDraft(d){
   photos.forEach(p=>URL.revokeObjectURL(p.url));
-  ({article,counted,aiVals,lastKeys,startedAt,aiAnnonces,aiFicheSnap,edited}={...{aiVals:{},lastKeys:[],edited:{},aiAnnonces:null,aiFicheSnap:null},...d});
+  ({article,counted,aiVals,lastKeys,startedAt,workMs,workLast,timed,aiAnnonces,aiFicheSnap,edited}={...{aiVals:{},lastKeys:[],edited:{},aiAnnonces:null,aiFicheSnap:null,workMs:0,workLast:0,timed:false},...d});
+  workMs=Number(workMs)||0;workLast=Number(workLast)||0;timed=!!timed;
   photos=d.photos.map(p=>({key:p.key,blob:p.blob,url:URL.createObjectURL(p.blob)}));
   FIELDS.forEach(f=>{$("#"+f).value=d.fiche&&d.fiche[f]!=null?d.fiche[f]:"";$("#"+f).classList.remove("todo")});
   $("#taille").value=tailleStd($("#taille").value,[$("#titre").value,$("#categorie").value,$("#marque").value].join(" "));
@@ -548,7 +549,15 @@ let article=uid();        // identifiant envoyé au serveur (une analyse = un ar
 let counted=false;        // l'IA a déjà analysé cet article : il est compté, une nouvelle analyse est gratuite
 let aiVals={};            // dernières valeurs proposées par l'IA (pour ne jamais écraser une correction)
 let lastKeys=[];          // photos vues par l'IA lors de la dernière analyse
-let startedAt=0;          // premier ajout de photos de cet article (pour mesurer le temps gagné)
+let startedAt=0;          // premier ajout de photos de cet article
+/* Temps passé sur l'article, pour le suivi : seulement le temps actif. Chaque geste (clic, touche, photo)
+   ajoute le temps écoulé depuis le geste précédent, s'il date de moins de 2 minutes. Une pause, l'attente
+   entre le téléphone et l'ordinateur ou une page fermée ne comptent donc pas. Envoyé au premier remplissage
+   seulement (timed) : une relance n'ajoute rien. */
+let workMs=0,workLast=0,timed=false;
+const IDLE_MS=120000;
+function workTick(){if(!photos.length)return;const n=Date.now();if(workLast&&n-workLast<IDLE_MS)workMs+=n-workLast;workLast=n}
+["pointerdown","keydown","input"].forEach(t=>document.addEventListener(t,workTick,{capture:true,passive:true}));
 let aiAnnonces=null, aiFicheSnap=null;  // annonces de l'IA et fiche au moment où elle les a écrites
 let quota={restants:null,limite:LIMIT};
 
@@ -764,6 +773,7 @@ async function addFiles(list){
   if(!photos.length)return;
   if(files.length>room)toast(`On a gardé les ${room} premières : ${maxPhotos()} maximum.`);
   if(!startedAt)startedAt=Date.now();
+  workTick();
   renderPhotos();showSteps();saveDraft();
   scheduleAnalyse();
 }
@@ -1024,8 +1034,11 @@ $("#fillBtn").addEventListener("click",async()=>{
     }
     $("#after").classList.remove("hidden");saveDraft();store.set("ts-comptes","1");upsertArt(ids);
     {const a=artById(article);if(a&&a.tel&&syncOn())api("brouillon/effacer",{id:article}).catch(()=>{})}
+    workTick();
+    {const first=!timed,sec=Math.round(workMs/1000);timed=true;saveDraft();
     if(API_URL&&code())api("evenement",{action:"remplissage lancé",site:ids.map(id=>SITES[id].name.replace("Vestiaire Collective","Vestiaire")).join(", "),
-      secondes:startedAt?Math.round((Date.now()-startedAt)/1000):""}).catch(()=>{});
+      detail:first?(artById(article)&&artById(article).tel?"pris sur téléphone":""):"relance (temps déjà compté)",
+      secondes:first&&sec>0?sec:""}).catch(()=>{})}
     toast(ids.length>1?"Les onglets s’ouvrent. Vérifie chaque annonce, puis publie.":"L’onglet s’ouvre. Vérifie l’annonce, puis publie.");
     if(!store.get("ts-avis"))avisPending={at:Date.now(),sites:ids.map(id=>SITES[id].name.replace("Vestiaire Collective","Vestiaire")).join(", ")};
   }catch(e){toast("Impossible de préparer tes photos. Réessaie.")}
@@ -1074,7 +1087,7 @@ addEventListener("focus",()=>setTimeout(askAvis,600));
 /* ---------- article suivant ---------- */
 $("#nextBtn").addEventListener("click",()=>newArticle());
 function newArticle(){
-  photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];article=uid();counted=false;aiVals={};lastKeys=[];startedAt=0;aiAnnonces=null;aiFicheSnap=null;edited={};
+  photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];article=uid();counted=false;aiVals={};lastKeys=[];startedAt=0;workMs=0;workLast=0;timed=false;aiAnnonces=null;aiFicheSnap=null;edited={};
   clearInterval(aiTimer);aiTimer=null;DB.del(K("draft")).catch(()=>{});
   FIELDS.forEach(f=>{$("#"+f).value="";$("#"+f).classList.remove("todo")});$("#etat").value="Très bon état";$("#prixHint").classList.add("hidden");$("#vcBlock").classList.add("hidden");$("#texts").open=false;
   $("#after").classList.add("hidden");$("#stepFiche").classList.add("hidden");$("#stepPub").classList.add("hidden");$("#stepPhone").classList.add("hidden");
@@ -1101,7 +1114,7 @@ async function pushDraft(){
   sync.busy=(async()=>{
     if(sync.article!==article){sync.article=article;sync.sig=""}
     const keys=photos.slice(0,12).map(p=>p.key),sig=keys.join(",");
-    const snap={article,counted,aiVals,lastKeys,startedAt,aiAnnonces,aiFicheSnap,edited,fiche:readFiche(),keys};
+    const snap={article,counted,aiVals,lastKeys,startedAt,workMs,timed,aiAnnonces,aiFicheSnap,edited,fiche:readFiche(),keys};
     const pics=async()=>{const out=[];for(const ph of photos.slice(0,12))out.push((await toDataUrl(await shrink(ph.blob,1280,.8))).split(",")[1]);return out};
     syncSt("Enregistrement pour ton ordinateur…");
     try{
@@ -1149,7 +1162,7 @@ function pullPhone(force){
       if(!ph.length)continue;
       const obj=x=>x&&typeof x==="object"?x:{};
       const d={at:Date.now(),article:m.id,counted:!!sn.counted,aiVals:obj(sn.aiVals),lastKeys:Array.isArray(sn.lastKeys)?sn.lastKeys:[],
-        startedAt:Number(sn.startedAt)||Number(m.at)||Date.now(),aiAnnonces:sn.aiAnnonces&&typeof sn.aiAnnonces==="object"?sn.aiAnnonces:null,
+        startedAt:Number(sn.startedAt)||Number(m.at)||Date.now(),workMs:Number(sn.workMs)>0?Number(sn.workMs):0,workLast:0,timed:!!sn.timed,aiAnnonces:sn.aiAnnonces&&typeof sn.aiAnnonces==="object"?sn.aiAnnonces:null,
         aiFicheSnap:typeof sn.aiFicheSnap==="string"?sn.aiFicheSnap:null,edited:obj(sn.edited),fiche:obj(sn.fiche),photos:ph,filled:false};
       try{await DB.set("art:"+m.id,d)}catch(e){continue}
       const f=d.fiche,b=a||{id:m.id,at:d.startedAt,sites:{},vendu:null};

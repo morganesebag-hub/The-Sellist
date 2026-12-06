@@ -43,6 +43,8 @@ em.serif{font-family:"Instrument Serif",Georgia,"Times New Roman",serif;font-sty
 .wordmark .i::after{content:"";position:absolute;left:50%;top:.07em;width:.17em;height:.17em;border-radius:50%;background:var(--dot);transform:translateX(-50%)}
 .quota{font-size:14px;color:var(--muted);white-space:nowrap}
 .quota b{color:var(--encre)}
+.who{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.logout{font-size:13px;color:var(--muted)}
 .pill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:8px}
 
 .wrap{max-width:760px;margin:0 auto;padding:28px 16px 80px}
@@ -240,7 +242,7 @@ body.phone .ai .btn.big{display:flex;width:100%}
 <header class="bar">
   <div class="bar-in">
     <a class="wordmark" href="./" aria-label="The Sellist"><svg class="sig" viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="78" text-anchor="middle" font-family="DM Sans, sans-serif" font-weight="400" font-size="76" fill="currentColor">S</text><text x="44" y="70" text-anchor="middle" font-family="Instrument Serif, serif" font-style="italic" font-size="72" style="fill:var(--dot)">T</text><circle cx="74" cy="80" r="5.5" style="fill:var(--dot)"/></svg><span class="the">The</span><span class="sell">Sell<span class="i">ı</span>st</span></a>
-    <span class="quota" id="quota" aria-live="polite"></span>
+    <div class="who"><span class="quota" id="quota" aria-live="polite"></span><button class="linkbtn logout hidden" id="logoutBtn" type="button">Se déconnecter</button></div>
   </div>
 </header>
 
@@ -496,9 +498,9 @@ const snapshot=()=>({at:Date.now(),article,counted,aiVals,lastKeys,startedAt,aiA
 function saveDraft(){
   clearTimeout(saveDraft.t);
   saveDraft.t=setTimeout(()=>{
-    if(!photos.length){DB.del("draft").catch(()=>{});return}
+    if(!photos.length){DB.del(K("draft")).catch(()=>{});return}
     const d=snapshot();
-    DB.set("draft",d).catch(()=>{});
+    DB.set(K("draft"),d).catch(()=>{});
     const a=typeof artById==="function"&&artById(d.article);
     if(a)DB.set("art:"+d.article,d).then(()=>{if(!a.full){a.full=true;saveArts()}}).catch(()=>{});
     if(phone()&&counted)queuePush();
@@ -514,9 +516,10 @@ function applyDraft(d){
   $("#after").classList.toggle("hidden",!d.filled);
 }
 async function restoreDraft(){
-  let d=null;try{d=await DB.get("draft")}catch(e){return}
+  await artsReady;
+  let d=null;try{d=await DB.get(K("draft"))}catch(e){return}
   if(!d||!Array.isArray(d.photos)||!d.photos.length||photos.length)return;
-  if(Date.now()-d.at>7*864e5){DB.del("draft").catch(()=>{});return}
+  if(Date.now()-d.at>7*864e5){DB.del(K("draft")).catch(()=>{});return}
   applyDraft(d);
   if(counted){markTodo();aiStatus("✓ On a retrouvé ton article : tu peux reprendre où tu en étais.","ok")}
   else scheduleAnalyse();
@@ -546,6 +549,7 @@ let quota={restants:null,limite:LIMIT};
 
 const aiOn=()=>!!API_URL||DEMO;
 const code=()=>store.get("ts-code")||"";
+const K=k=>k+":"+(code()||"_");  // clé rangée par code testeuse
 
 /* ---------- serveur IA ---------- */
 async function api(path,body){
@@ -612,7 +616,8 @@ function askCode(){
       store.set("ts-code",v);$("#codeErr").textContent="On vérifie…";
       try{const s=await api("statut",{});quota={restants:s.restants,limite:s.limite||LIMIT};renderQuota();m.remove();
         store.set("ts-consent",new Date().toISOString());api("evenement",{action:"consentement donné",detail:""}).catch(()=>{});
-        if(phone())renderPhotos();else if(ready())pullPhone(true)}
+        renderLogout();loadArts().then(()=>{renderTabs();renderViews();restoreDraft();if(!phone()&&ready())pullPhone(true)});
+        if(phone())renderPhotos()}
       catch(err){store.del("ts-code");$("#codeErr").textContent=err.erreur==="code"?"Ce code n’existe pas. Vérifie l’e-mail reçu.":"Connexion impossible. Réessaie dans un instant."}
     });
   };
@@ -1065,7 +1070,7 @@ addEventListener("focus",()=>setTimeout(askAvis,600));
 $("#nextBtn").addEventListener("click",()=>newArticle());
 function newArticle(){
   photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];article=uid();counted=false;aiVals={};lastKeys=[];startedAt=0;aiAnnonces=null;aiFicheSnap=null;edited={};
-  clearInterval(aiTimer);aiTimer=null;DB.del("draft").catch(()=>{});
+  clearInterval(aiTimer);aiTimer=null;DB.del(K("draft")).catch(()=>{});
   FIELDS.forEach(f=>{$("#"+f).value="";$("#"+f).classList.remove("todo")});$("#etat").value="Très bon état";$("#prixHint").classList.add("hidden");$("#vcBlock").classList.add("hidden");$("#texts").open=false;
   $("#after").classList.add("hidden");$("#stepFiche").classList.add("hidden");$("#stepPub").classList.add("hidden");$("#stepPhone").classList.add("hidden");
   syncSt("");renderPhotos();aiStatus("");scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
@@ -1165,8 +1170,21 @@ const SHORT={vinted:"Vinted",leboncoin:"Leboncoin",vestiaire:"Vestiaire"};
 const BYNAME={Vinted:"vinted",Leboncoin:"leboncoin",Vestiaire:"vestiaire"};
 const DAY=864e5;
 let arts=[];
-const artsReady=DB.get("articles").then(a=>{if(Array.isArray(a))arts=a}).catch(()=>{});
-function saveArts(){DB.set("articles",arts).catch(()=>{});renderViews()}
+/* Plusieurs testeuses peuvent se relayer dans le même Chrome (« Se déconnecter ») :
+   la liste et l'article en cours sont rangés par code (« articles:<code> », « draft:<code> »). */
+let artsReady;
+function loadArts(){
+  arts=[];
+  artsReady=(async()=>{
+    if(code()){ // ancienne version : une seule liste, sans code → elle revient à la testeuse connectée
+      for(const k of ["articles","draft"]){const old=await DB.get(k);if(old!=null){if(await DB.get(K(k))==null)await DB.set(K(k),old);await DB.del(k)}}
+    }
+    const a=await DB.get(K("articles"));if(Array.isArray(a))arts=a;
+  })().catch(()=>{});
+  return artsReady;
+}
+loadArts();
+function saveArts(){DB.set(K("articles"),arts).catch(()=>{});renderViews()}
 const artById=id=>arts.find(a=>a.id===id);
 async function upsertArt(fill){
   await artsReady;
@@ -1189,7 +1207,7 @@ async function openArt(a){
   if(!d||!Array.isArray(d.photos)||!d.photos.length){toast("Les photos de cet article ne sont plus sur cet ordinateur.");return}
   clearInterval(aiTimer);aiTimer=null;
   applyDraft({...d,article:a.id,filled:false});
-  DB.set("draft",snapshot()).catch(()=>{});
+  DB.set(K("draft"),snapshot()).catch(()=>{});
   // on coche les sites où l'article n'est pas encore en ligne
   const todo=SITE_IDS.filter(id=>!enLigne(a,id));
   document.querySelectorAll("#sites input").forEach(i=>i.checked=todo.includes(i.value));
@@ -1409,6 +1427,32 @@ document.addEventListener("click",async e=>{
   try{await navigator.clipboard.writeText(v);toast(b.dataset.copy==="page"?"Lien copié : colle-le dans Chrome.":"Adresse copiée : colle-la dans un nouvel onglet.")}
   catch(err){toast("Copie impossible : tape "+v)}
 });
+/* ---------- se déconnecter : une autre testeuse peut utiliser ce Chrome ---------- */
+function renderLogout(){$("#logoutBtn").classList.toggle("hidden",!code()||DEMO)}
+$("#logoutBtn").addEventListener("click",()=>{
+  if($(".modal"))return;
+  const m=document.createElement("div");m.className="modal";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-label","Se déconnecter");
+  m.innerHTML=`<form class="modal-card"><h3>Se déconnecter ?</h3>
+    <p>Tu es connectée avec le code <strong>${esc(code())}</strong>. Une autre personne pourra entrer son propre code sur cet ordinateur.</p>
+    <p>Tes articles restent gardés ici : tu les retrouves en remettant ton code.</p>
+    <p><strong>Si quelqu’un d’autre publie depuis ce Chrome</strong>, déconnecte-toi aussi de Vinted, Leboncoin et Vestiaire Collective : sinon ses annonces partiraient sur tes comptes.</p>
+    <label class="consent"><input type="checkbox" id="logoutErase"><span>Effacer aussi mes articles de cet ordinateur</span></label>
+    <div class="row"><button class="btn go" type="submit">Se déconnecter</button><button class="btn" type="button" data-r="close">Annuler</button></div></form>`;
+  document.body.appendChild(m);
+  m.addEventListener("click",e=>{if(e.target===m||e.target.closest('[data-r="close"]'))m.remove()});
+  m.querySelector("form").addEventListener("submit",async e=>{
+    e.preventDefault();
+    clearTimeout(saveDraft.t);clearInterval(aiTimer);
+    if($("#logoutErase").checked){
+      await artsReady;
+      for(const a of arts){await DB.del("art:"+a.id).catch(()=>{})}
+      await DB.del(K("articles")).catch(()=>{});await DB.del(K("draft")).catch(()=>{});
+    }else if(photos.length){try{await DB.set(K("draft"),snapshot())}catch(err){}}
+    ["ts-code","ts-consent","ts-setup","ts-comptes","ts-avis","ts-interet","ts-sites","ts-demande"].forEach(k=>store.del(k));
+    location.replace(location.pathname);
+  });
+});
+renderLogout();
 function gate(){
   const ph=phone(),other=!ph&&!chromium();
   document.body.classList.toggle("phone",ph);

@@ -90,6 +90,20 @@ window.SellistLeboncoin = (() => {
       else if (names.some((n) => /manteaux/.test(n))) { field = "type"; const w = " " + norm([f.titre, f.categorie].join(" ")); want = names.find((n) => n.split(/[ /&]+/).some((x) => x.length > 3 && w.includes(" " + x.replace(/s$/, "")))); }
       else { field = "marque"; want = norm(f.marque); }
       const hasValue = !!i.value.trim();
+      // Brand: the list only shows a few names at a time, so type the brand to filter it.
+      // A brand Leboncoin doesn't know can't be typed in (the box empties): choose « Autre »;
+      // the brand still shows in the title and the description.
+      if (field === "marque" && want && !hasValue) {
+        const pick = async (text, name) => {
+          i.focus(); setValue(i, text); await wait(800);
+          const ul = document.getElementById(i.id + "-menu");
+          const o = ul && [...ul.querySelectorAll("li[role=option], li")].find((x) => norm(x.innerText) === name);
+          if (o) { press(o); await wait(400); }
+          return !!o;
+        };
+        if (await pick(f.marque, want) || await pick("autre", "autre")) { done.marque = true; i.blur(); continue; }
+        setValue(i, ""); i.blur();
+      }
       // condition is always ours; the others only when Leboncoin left them empty
       if (want && (field === "etat" || !hasValue)) {
         const o = opts.find((x) => norm(x.innerText) === want);

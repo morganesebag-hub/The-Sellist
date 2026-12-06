@@ -74,7 +74,9 @@ window.SellistVinted = (() => {
     const s = c.querySelector("#brand-search-input");
     if (s) setInput(s, name);
     const want = norm(name);
-    const o = await waitFor(() => options(c).find((e) => label(e) === want), 4000);
+    // A brand Vinted doesn't know: its menu offers « Utiliser "…" comme marque », take that one.
+    const o = await waitFor(() => options(c).find((e) => label(e) === want), 4000)
+      || options(c).find((e) => /^utiliser /.test(label(e)) && label(e).includes(want));
     if (o) { press(o); await wait(400); }
     await closeMenu("brand-select-dropdown");
     return !!o;

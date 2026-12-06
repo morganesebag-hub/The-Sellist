@@ -93,3 +93,8 @@ Read only: nothing was saved or published.
 
 ## 2026-12-06 · Vinted price again (0.5.15)
 - The price was still lost on real runs. The 0.5.10 retry removed its listeners before checking the focused element, so a focus left in a menu's box (brand, colour…) cancelled it for good. Now each return to the Vinted tab types the price again (3 times at most) until the field shows it with no « prix doit » error; it waits only while the seller is typing in another text box.
+
+## 2026-12-06 · brands not in the list (0.5.16)
+- Vinted: typing an unknown brand in `#brand-search-input` shows « Sans marque » and « Utiliser "<texte>" comme marque » (role=radio). `brand()` takes the exact name, else that « Utiliser » option: the brand is kept as typed.
+- Leboncoin: the Marque combobox (aria-labelledby → "Marque") renders only about 11 names at a time, so the brand is now typed into the box to filter (native setter + input event works). A name not in the list is wiped on blur; there is no free text, only « Autre ». An unknown brand gets « Autre » (the brand stays in the title and description).
+- Checked live on 2026-12-06 with « Zyxw Atelier » and « Sandro », without publishing.

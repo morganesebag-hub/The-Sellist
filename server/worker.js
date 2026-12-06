@@ -12,7 +12,7 @@
 //   SHEET_TOKEN        (secret, facultatif) mot de passe partagé avec ce script
 // Stockage (Worker > Settings > Bindings) : un espace KV nommé QUOTAS.
 //
-// Le site envoie : POST /statut /analyse /annonces /interet /evenement /contact  (voir index.html)
+// Le site envoie : POST /demande (sans code : « Je veux tester »), /statut /analyse /annonces /interet /evenement /contact  (voir index.html)
 // et, pour les articles pris sur téléphone : /brouillons /brouillon/garder /brouillon/lire /brouillon/effacer
 // Les photos envoyées à l'analyse ne sont pas stockées : elles passent à Claude puis sont oubliées.
 // Seuls les articles pris sur téléphone gardent leurs photos ici (KV), 30 jours au plus.
@@ -27,6 +27,8 @@ const MAX_IMAGES = 6;
 const MAX_BODY = 8 * 1024 * 1024; // 8 Mo
 const MAX_IA_JOUR = 60; // appels à Claude par code et par jour (analyses, nouvelles analyses et textes)
 const MAX_MESSAGES_JOUR = 10; // messages de contact par code et par jour
+const MAX_DEMANDES_IP = 3;      // demandes de test par connexion et par jour
+const MAX_DEMANDES_JOUR = 100;  // demandes de test par jour en tout
 // Articles pris sur téléphone, gardés ici pour que l'ordinateur les retrouve (clé b:<code>:<article>)
 const MAX_BROUILLONS = 40;            // articles gardés par code
 const MAX_PHOTOS_BROUILLON = 12;
@@ -55,6 +57,25 @@ export default {
 
     let body;
     try { body = await request.json(); } catch (e) { return reply({ erreur: "format" }, 400); }
+
+    // « Je veux tester » : demande de code depuis le premier message (pas encore de code)
+    if (path === "/demande") {
+      const ip = request.headers.get("CF-Connecting-IP") || "?";
+      const empreinte = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip)))]
+        .slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const prenom = String(body.prenom || "").trim().slice(0, 60);
+      const email = String(body.email || "").trim().slice(0, 120);
+      const insta = String(body.instagram || "").trim().replace(/^@+/, "").replace(/[^\w.]/g, "").slice(0, 40);
+      if (!prenom || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply({ erreur: "format" }, 400);
+      if (!(await compteJour(env, `d:${empreinte}`, MAX_DEMANDES_IP)) || !(await compteJour(env, "d:toutes", MAX_DEMANDES_JOUR)))
+        return reply({ erreur: "trop" }, 429);
+      ctx.waitUntil(sendToSheet(env, {
+        code: "", action: "demande de test", detail: `${prenom} · ${email}${insta ? " · @" + insta : ""}`,
+        email, notifier: true, sujet: `The Sellist · nouvelle demande de test : ${prenom}`,
+        message: `${prenom} veut tester The Sellist.\n\nE-mail : ${email}${insta ? "\nInstagram : https://instagram.com/" + insta : ""}\n\nPour lui donner accès : envoie-lui un code testeuse par e-mail.`
+      }));
+      return reply({ ok: true });
+    }
 
     const code = String(body.code || "").trim().toUpperCase();
     const codes = String(env.CODES || "").split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);

@@ -128,6 +128,12 @@ details.texts summary{cursor:pointer;font-weight:500;color:var(--muted);font-siz
 .consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;color:var(--muted);margin:14px 0 0;cursor:pointer}
 .consent input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--vert)}
 .consent a{color:var(--encre)}
+.modal-card label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
+.modal-card label.consent{display:flex;font-weight:400;font-size:14px}
+.modal-card .opt{font-weight:400;color:var(--muted)}
+.modal-card .row .linkbtn{justify-self:center;margin-top:2px}
+.okline{color:var(--vert)!important;font-weight:600}
+.modal-card .note a{color:var(--encre)}
 .setup{margin-top:26px}
 .setup .lead{color:var(--muted);font-size:15px;margin:4px 0 12px}
 .checklist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
@@ -577,25 +583,73 @@ async function refreshQuota(){
   catch(e){if(e.erreur==="code"){store.del("ts-code");askCode()}}
   renderQuota();
 }
+/* Premier message : « J'ai mon code » ou « Je veux tester » (lien en bio Instagram).
+   Une demande de test part au serveur, qui l'ajoute au Sheet et prévient Morgane par e-mail. */
 function askCode(){
   if($(".modal"))return;
-  const m=document.createElement("div");m.className="modal";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-label","Code testeuse");
-  m.innerHTML=`<form class="modal-card"><h3>Bienvenue dans le test <em class="serif">The Sellist</em></h3>
-    <p>Entre le code testeuse reçu par e-mail. Tu ne le taperas qu’une fois.</p>
-    <input id="codeIn" autocomplete="off" autocapitalize="characters" placeholder="Ton code" aria-label="Code testeuse">
-    <label class="consent"><input type="checkbox" id="consentIn"><span>J’ai lu <a href="confidentialite.html" target="_blank" rel="noopener">la page de confidentialité</a> et j’accepte de participer au test.</span></label>
-    <p class="err" id="codeErr" aria-live="polite"></p>
-    <div class="row"><button class="btn go" type="submit">Commencer</button></div></form>`;
-  document.body.appendChild(m);$("#codeIn").focus();
-  m.querySelector("form").addEventListener("submit",async e=>{
-    e.preventDefault();const v=$("#codeIn").value.trim().toUpperCase();if(!v)return;
-    if(!$("#consentIn").checked){$("#codeErr").textContent="Coche la case pour accepter de participer au test.";return}
-    store.set("ts-code",v);$("#codeErr").textContent="On vérifie…";
-    try{const s=await api("statut",{});quota={restants:s.restants,limite:s.limite||LIMIT};renderQuota();m.remove();
-      store.set("ts-consent",new Date().toISOString());api("evenement",{action:"consentement donné",detail:""}).catch(()=>{});
-      if(phone())renderPhotos();else if(ready())pullPhone(true)}
-    catch(err){store.del("ts-code");$("#codeErr").textContent=err.erreur==="code"?"Ce code n’existe pas. Vérifie l’e-mail reçu.":"Connexion impossible. Réessaie dans un instant."}
-  });
+  const m=document.createElement("div");m.className="modal";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-label","Bienvenue dans le test The Sellist");
+  document.body.appendChild(m);
+  const choix=()=>{
+    const sent=store.get("ts-demande");
+    m.innerHTML=`<div class="modal-card"><h3>Bienvenue sur <em class="serif">The Sellist</em></h3>
+      <p>Prends tes vêtements en photo : The Sellist remplit la fiche et prépare tes annonces Vinted, Leboncoin et Vestiaire Collective.</p>
+      <p>Le test se fait sur invitation, avec un code.</p>
+      ${sent?`<p class="okline">✓ Ta demande est bien envoyée. Tu recevras ton code par e-mail.</p>`:""}
+      <div class="row"><button class="btn go" type="button" data-s="code">J’ai mon code</button>
+      ${sent?"":`<button class="btn" type="button" data-s="demande">Je veux tester : je veux un code</button>`}</div></div>`;
+  };
+  const formCode=()=>{
+    m.innerHTML=`<form class="modal-card"><h3>Entre ton code</h3>
+      <p>Le code testeuse reçu par e-mail. Tu ne le taperas qu’une fois.</p>
+      <input id="codeIn" autocomplete="off" autocapitalize="characters" placeholder="Ton code" aria-label="Code testeuse">
+      <label class="consent"><input type="checkbox" id="consentIn"><span>J’ai lu <a href="confidentialite.html" target="_blank" rel="noopener">la page de confidentialité</a> et j’accepte de participer au test.</span></label>
+      <p class="err" id="codeErr" aria-live="polite"></p>
+      <div class="row"><button class="btn go" type="submit">Commencer</button><button class="linkbtn" type="button" data-s="choix">Retour</button></div></form>`;
+    $("#codeIn").focus();
+    m.querySelector("form").addEventListener("submit",async e=>{
+      e.preventDefault();const v=$("#codeIn").value.trim().toUpperCase();if(!v)return;
+      if(!$("#consentIn").checked){$("#codeErr").textContent="Coche la case pour accepter de participer au test.";return}
+      store.set("ts-code",v);$("#codeErr").textContent="On vérifie…";
+      try{const s=await api("statut",{});quota={restants:s.restants,limite:s.limite||LIMIT};renderQuota();m.remove();
+        store.set("ts-consent",new Date().toISOString());api("evenement",{action:"consentement donné",detail:""}).catch(()=>{});
+        if(phone())renderPhotos();else if(ready())pullPhone(true)}
+      catch(err){store.del("ts-code");$("#codeErr").textContent=err.erreur==="code"?"Ce code n’existe pas. Vérifie l’e-mail reçu.":"Connexion impossible. Réessaie dans un instant."}
+    });
+  };
+  const formDemande=()=>{
+    m.innerHTML=`<form class="modal-card" novalidate><h3>Tu veux tester The Sellist ?</h3>
+      <p>Laisse-moi ton prénom et ton e-mail : je t’envoie ton code très vite.</p>
+      <label for="dPrenom">Ton prénom</label><input id="dPrenom" autocomplete="given-name" maxlength="60">
+      <label for="dMail">Ton e-mail</label><input id="dMail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="ton@email.fr">
+      <label for="dInsta">Ton Instagram <span class="opt">(facultatif)</span></label><input id="dInsta" autocomplete="off" autocapitalize="none" maxlength="60" placeholder="@toncompte">
+      <p class="note" style="margin-top:12px">Ton e-mail ne sert qu’à t’envoyer ton code. Plus de détails sur <a href="confidentialite.html" target="_blank" rel="noopener">la page de confidentialité</a>.</p>
+      <p class="err" id="dErr" aria-live="polite"></p>
+      <div class="row"><button class="btn go" type="submit">Envoyer ma demande</button><button class="linkbtn" type="button" data-s="choix">Retour</button></div></form>`;
+    $("#dPrenom").focus();
+    m.querySelector("form").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const prenom=$("#dPrenom").value.trim(),email=$("#dMail").value.trim(),instagram=$("#dInsta").value.trim();
+      if(!prenom){$("#dErr").textContent="Indique ton prénom.";$("#dPrenom").focus();return}
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#dErr").textContent="Indique ton e-mail pour recevoir ton code.";$("#dMail").focus();return}
+      const b=m.querySelector('[type="submit"]');b.disabled=true;b.textContent="Envoi…";$("#dErr").textContent="";
+      try{
+        const r=await fetch(API_URL.replace(/\/$/,"")+"/demande",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prenom,email,instagram})});
+        const j=await r.json().catch(()=>null);
+        if(!r.ok||!j||!j.ok)throw (j||{});
+        store.set("ts-demande",new Date().toISOString());
+        m.innerHTML=`<div class="modal-card"><h3>Merci ${esc(prenom)} !</h3>
+          <p>Ta demande est bien envoyée. Je t’envoie ton code par e-mail très vite.</p>
+          <p>Quand tu l’as, reviens ici et clique sur « J’ai mon code ».</p>
+          <div class="row"><button class="btn go" type="button" data-s="code">J’ai déjà mon code</button></div></div>`;
+      }catch(err){
+        b.disabled=false;b.textContent="Envoyer ma demande";
+        $("#dErr").innerHTML=err&&err.erreur==="trop"?"Beaucoup de demandes en ce moment : réessaie demain, ou écris à <a href=\"mailto:contact@thesellist.com\">contact@thesellist.com</a>."
+          :"La demande n’est pas partie. Réessaie, ou écris à <a href=\"mailto:contact@thesellist.com\">contact@thesellist.com</a>.";
+      }
+    });
+  };
+  m.addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;({choix,code:formCode,demande:formDemande})[b.dataset.s]()});
+  choix();
 }
 function limitReached(){
   if($(".modal"))return;

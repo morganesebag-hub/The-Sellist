@@ -511,6 +511,7 @@ function applyDraft(d){
   ({article,counted,aiVals,lastKeys,startedAt,aiAnnonces,aiFicheSnap,edited}={...{aiVals:{},lastKeys:[],edited:{},aiAnnonces:null,aiFicheSnap:null},...d});
   photos=d.photos.map(p=>({key:p.key,blob:p.blob,url:URL.createObjectURL(p.blob)}));
   FIELDS.forEach(f=>{$("#"+f).value=d.fiche&&d.fiche[f]!=null?d.fiche[f]:"";$("#"+f).classList.remove("todo")});
+  $("#taille").value=tailleStd($("#taille").value,[$("#titre").value,$("#categorie").value,$("#marque").value].join(" "));
   $("#vcBlock").classList.add("hidden");$("#texts").open=false;$("#prixHint").classList.add("hidden");
   renderPhotos();showSteps();
   $("#after").classList.toggle("hidden",!d.filled);
@@ -528,12 +529,16 @@ async function restoreDraft(){
 const cleanAI=t=>String(t||"").split("\n").filter(l=>!/^\s*(#\S+\s*)+$/.test(l)).join("\n")
   .replace(/#{2,}[^#\n]{0,40}#{2,}/g," ").replace(/#/g,"").replace(/[ \t]{2,}/g," ").replace(/ +([.,])/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
 /* Tailles de marques françaises (Sandro, Maje, ba&sh…) : T0, T1, T2… deviennent XS, S, M…
-   avec la taille FR, que les sites connaissent. Pas pour les enfants (T2 peut vouloir dire 2 ans). */
+   avec la taille FR, que les sites connaissent. Pas pour les enfants (T2 peut vouloir dire 2 ans).
+   Accepte « T1 », « T 1 », « T.1 », « Taille 1 », « T1 (36) », et « 1 » seul pour ces marques. */
 const TAILLES_T={0:"XS / 34",1:"S / 36",2:"M / 38",3:"L / 40",4:"XL / 42",5:"XXL / 44"};
+const MARQUES_T=/sandro|maje|claudie\s*pierlot|ba\s*&?\s*sh|isabel\s*marant/i;
 function tailleStd(v,ctx){
-  const m=String(v||"").trim().match(/^(?:t|taille)\s*([0-5])$/i);
-  if(!m||/enfant|bebe|bébé|fille|garcon|garçon|\bans?\b|mois/i.test(ctx||""))return v;
-  return TAILLES_T[m[1]];
+  const s=String(v||"").trim();
+  if(/enfant|bebe|bébé|fille|garcon|garçon|\bans?\b|mois/i.test(ctx||"")||/\bans?\b|mois/i.test(s))return v;
+  let m=s.match(/^(?:t|taille)\s*\.?\s*([0-5])(?![\d,.])/i);
+  if(!m&&MARQUES_T.test(ctx||""))m=s.match(/^([0-5])$/);
+  return m?TAILLES_T[m[1]]:v;
 }
 function toast(m,ms=3200){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),ms)}
 
@@ -833,7 +838,7 @@ async function analyse(){
     const mine=(k,cur)=>!cur||(aiVals[k]!=null&&cur===String(aiVals[k]));
     for(const k of ["titre","marque","categorie","taille","couleur","matiere","notes"]){
       let v=typeof f[k]==="string"?cleanAI(f[k]):"";
-      if(k==="taille")v=tailleStd(v,[f.titre,f.categorie].join(" "));
+      if(k==="taille")v=tailleStd(v,[f.titre,f.categorie,f.marque].join(" "));
       if(v&&mine(k,$("#"+k).value.trim()))$("#"+k).value=v;
       if(v)aiVals[k]=v;
     }
@@ -863,7 +868,7 @@ async function analyse(){
 }
 $("#ai").addEventListener("click",e=>{if(e.target.id==="retry"||e.target.id==="aiNow")analyse()});
 // cases que l'IA n'a pas pu remplir : en orange, jusqu'à ce que la testeuse les complète
-$("#taille").addEventListener("change",()=>{const t=$("#taille"),v=tailleStd(t.value,[$("#titre").value,$("#categorie").value].join(" "));if(v!==t.value){t.value=v;saveDraft()}});
+$("#taille").addEventListener("change",()=>{const t=$("#taille"),v=tailleStd(t.value,[$("#titre").value,$("#categorie").value,$("#marque").value].join(" "));if(v!==t.value){t.value=v;saveDraft()}});
 const TODO_FIELDS=["titre","marque","categorie","taille","prix"];
 function markTodo(){let n=0;for(const k of TODO_FIELDS){const el=$("#"+k),t=!el.value.trim();el.classList.toggle("todo",t);if(t)n++}return n}
 $("#fiche").addEventListener("input",e=>{if(e.target.classList.contains("todo")&&e.target.value.trim())e.target.classList.remove("todo");saveDraft();
@@ -913,7 +918,7 @@ const maxPhotos=()=>phone()?12:MAX_PHOTOS;
 function chosenSites(){return [...document.querySelectorAll("#sites input:checked")].map(i=>i.value)}
 /* Version de l'extension installée (annoncée par bridge.js depuis la 0.5.6 ; avant, rien).
    À mettre à jour à chaque nouvelle version publiée de l'extension. */
-const EXT_VERSION="0.5.13";
+const EXT_VERSION="0.5.15";
 const extOutdated=()=>{
   const v=(document.documentElement.dataset.sellistVersion||"0").split(".").map(Number),w=EXT_VERSION.split(".").map(Number);
   for(let i=0;i<3;i++){if((v[i]||0)!==(w[i]||0))return (v[i]||0)<(w[i]||0)}

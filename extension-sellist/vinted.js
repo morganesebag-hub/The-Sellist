@@ -173,17 +173,25 @@ window.SellistVinted = (() => {
       await typePrice(price, v);
       done.prix = true;
       await wait(800);
-      // Filled while this tab was behind the Leboncoin / Vestiaire tabs, Vinted can show "25,00 €"
-      // yet keep no price (« Le champ prix doit être supérieur ou égal à 1.0 »). Type it again
-      // as soon as the seller comes back to this tab.
-      const wrong = () => /prix doit/i.test(document.body.innerText) || parseFloat(price.value.replace(",", ".")) !== parseFloat(v.replace(",", "."));
-      if (!hadFocus || wrong()) {
+      const num = parseFloat(v.replace(",", "."));
+      const ok = () => !/prix doit/i.test(document.body.innerText) && parseFloat(price.value.replace(/[^\d,.]/g, "").replace(",", ".")) === num;
+      // In a background tab the field can show the price yet keep none. Type it again each time the
+      // seller comes back to this tab (3 times at most), until Vinted keeps it. If she is typing in
+      // another text box at that moment, wait for the next time rather than steal her cursor.
+      if (!hadFocus || !ok()) {
+        let tries = 0, busy = false;
+        const stop = () => { removeEventListener("focus", retry); document.removeEventListener("visibilitychange", retry); };
         const retry = async () => {
-          if (document.visibilityState !== "visible" || !document.hasFocus()) return;
-          removeEventListener("focus", retry); document.removeEventListener("visibilitychange", retry);
-          await wait(300);
-          if (document.activeElement && document.activeElement !== document.body && document.activeElement !== price) return; // she's typing elsewhere
+          if (busy || document.visibilityState !== "visible" || !document.hasFocus()) return;
+          busy = true; await wait(300); busy = false;
+          const a = document.activeElement;
+          if (a && a !== price && (a.isContentEditable || a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /^(text|search|number|)$/.test(a.type) && a.offsetHeight && !/search/i.test(a.id)))) return;
+          if (++tries > 3) return stop();
+          busy = true;
           await typePrice(price, v);
+          await wait(600);
+          busy = false;
+          if (ok()) stop();
         };
         addEventListener("focus", retry); document.addEventListener("visibilitychange", retry);
         await retry();

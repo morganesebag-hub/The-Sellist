@@ -90,3 +90,6 @@ Read only: nothing was saved or published.
 
 ## 2026-12-04 · open the extensions page (0.5.14)
 - The update banner's "Ouvrir la page des extensions" button sends OPEN_EXTENSIONS; background.js opens `chrome://extensions/?id=…` (a web page is not allowed to). Older versions don't answer, so the page copies the address instead. EXT_VERSION in index.html stays 0.5.13: no banner is shown for this small change.
+
+## 2026-12-06 · Vinted price again (0.5.15)
+- The price was still lost on real runs. The 0.5.10 retry removed its listeners before checking the focused element, so a focus left in a menu's box (brand, colour…) cancelled it for good. Now each return to the Vinted tab types the price again (3 times at most) until the field shows it with no « prix doit » error; it waits only while the seller is typing in another text box.

@@ -64,3 +64,8 @@ Name and description: `extension/manifest.json` (`name`, `description`, max 132 
 - Design tokens are CSS variables on `:root` (lin, encre, galet, vert) with a dark theme; keep both themes working and keep mobile layouts at 16px gutters.
 - Keep the wordmark SVG and the "Instrument Serif" italic accent on key words.
 - Brand palette (Prune, decided Nov 2026 in the Claude design canvas): backgrounds #F5F5F3 and white, ink #141414, plum #5B2149 only for actions and the dot, powder pink #EDBACD for the T and dot on dark backgrounds, mist #E3E3DF for borders.
+
+## Phone capture (2026-12-06)
+- On a phone or tablet (`phone()` = `!desktop()`), the page skips the extension setup: code only, then "Prendre une photo" (`#camIn`, `capture="environment"`) or "Choisir dans mes photos", max 12 photos, and the AI runs only when she taps "Créer la fiche" (no 4 s timer). Step 3 is `#stepPhone` instead of `#stepPub`; no Stats tab.
+- Once the fiche is filled, the phone saves the article on the worker (`/brouillon/garder`, KV key `b:<code>:<article>`, metadata for the list, 30-day TTL; photos only resent when they change). The computer pulls `/brouillons` on load, on focus (20 s throttle) and on "Mes articles", stores the snapshot as `art:<id>` with `tel:true`, and deletes the server copy after the first fill or when the article is removed.
+- Test locally without the real server: scratchpad `mock/server.py` pattern (serves index.html with API_URL pointed at localhost:3001/api).

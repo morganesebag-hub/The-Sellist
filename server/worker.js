@@ -13,7 +13,9 @@
 // Stockage (Worker > Settings > Bindings) : un espace KV nommé QUOTAS.
 //
 // Le site envoie : POST /statut /analyse /annonces /interet /evenement /contact  (voir index.html)
-// Les photos ne sont pas stockées : elles passent à Claude puis sont oubliées.
+// et, pour les articles pris sur téléphone : /brouillons /brouillon/garder /brouillon/lire /brouillon/effacer
+// Les photos envoyées à l'analyse ne sont pas stockées : elles passent à Claude puis sont oubliées.
+// Seuls les articles pris sur téléphone gardent leurs photos ici (KV), 30 jours au plus.
 
 const ALLOWED_ORIGINS = [
   "https://morganesebag-hub.github.io",
@@ -25,6 +27,11 @@ const MAX_IMAGES = 6;
 const MAX_BODY = 8 * 1024 * 1024; // 8 Mo
 const MAX_IA_JOUR = 60; // appels à Claude par code et par jour (analyses, nouvelles analyses et textes)
 const MAX_MESSAGES_JOUR = 10; // messages de contact par code et par jour
+// Articles pris sur téléphone, gardés ici pour que l'ordinateur les retrouve (clé b:<code>:<article>)
+const MAX_BROUILLONS = 40;            // articles gardés par code
+const MAX_PHOTOS_BROUILLON = 12;
+const BROUILLON_JOURS = 30;           // effacés 30 jours après la dernière modification
+const MAX_ENVOIS_JOUR = 150;          // enregistrements par code et par jour
 
 export default {
   async fetch(request, env, ctx) {
@@ -104,6 +111,57 @@ export default {
         return reply({ ok: true });
       }
 
+      // ---------- articles pris sur téléphone ----------
+      if (path === "/brouillons") {
+        const pre = `b:${code}:`;
+        const r = await env.QUOTAS.list({ prefix: pre });
+        return reply({ articles: r.keys.map((k) => ({ id: k.name.slice(pre.length), ...(k.metadata || {}) })) });
+      }
+      if (path.startsWith("/brouillon/")) {
+        const id = String(body.id || "");
+        if (!/^[a-z0-9]{4,40}$/.test(id)) return reply({ erreur: "format" }, 400);
+        const key = `b:${code}:${id}`;
+
+        if (path === "/brouillon/lire") {
+          const v = await env.QUOTAS.get(key, "json");
+          if (!v) return reply({ erreur: "absent" }, 404);
+          return reply(v);
+        }
+        if (path === "/brouillon/effacer") {
+          await env.QUOTAS.delete(key);
+          return reply({ ok: true });
+        }
+        if (path === "/brouillon/garder") {
+          if (!(await compteJour(env, `s:${code}`, MAX_ENVOIS_JOUR))) return reply({ erreur: "trop" }, 429);
+          const snap = body.snap && typeof body.snap === "object" ? body.snap : null;
+          if (!snap || JSON.stringify(snap).length > 100_000) return reply({ erreur: "format" }, 400);
+          let photos = Array.isArray(body.photos)
+            ? body.photos.filter((x) => typeof x === "string" && x.length < 1_500_000).slice(0, MAX_PHOTOS_BROUILLON) : null;
+          let nouveau = false;
+          if (photos) {
+            if (!photos.length) return reply({ erreur: "photos" }, 400);
+            const r = await env.QUOTAS.list({ prefix: `b:${code}:` });
+            nouveau = !r.keys.some((k) => k.name === key);
+            if (nouveau && r.keys.length >= MAX_BROUILLONS) return reply({ erreur: "plein" }, 403);
+          } else {
+            const old = await env.QUOTAS.get(key, "json");
+            if (!old) return reply({ erreur: "absent" }, 404);
+            photos = old.photos;
+          }
+          const f = snap.fiche || {};
+          const maj = Date.now();
+          const metadata = {
+            maj, at: Number(snap.startedAt) || maj, n: photos.length,
+            titre: String(f.titre || "").slice(0, 80), marque: String(f.marque || "").slice(0, 40),
+            prix: Math.round(Number(String(f.prix || "").replace(",", "."))) || 0
+          };
+          await env.QUOTAS.put(key, JSON.stringify({ maj, snap, photos }), { metadata, expirationTtl: BROUILLON_JOURS * 86400 });
+          if (nouveau) log("article pris sur téléphone", `${photos.length} photos`);
+          return reply({ ok: true, maj });
+        }
+        return reply({ erreur: "chemin" }, 404);
+      }
+
       if (path === "/evenement") {
         // remplissage lancé, etc. : uniquement pour le suivi
         const action = String(body.action || "").slice(0, 60);
@@ -151,6 +209,15 @@ async function iaDuJour(env, code) {
 // ---------- suivi Google Sheet (facultatif) ----------
 // Un texte qui commence par = + - @ serait lu comme une formule par le Sheet : on le neutralise.
 const cellule = (v) => typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+// compteur du jour (clé <prefixe>:<AAAA-MM-JJ>) : false une fois max atteint
+async function compteJour(env, prefixe, max) {
+  const cle = `${prefixe}:${new Date().toISOString().slice(0, 10)}`;
+  const n = Number(await env.QUOTAS.get(cle)) || 0;
+  if (n >= max) return false;
+  await env.QUOTAS.put(cle, String(n + 1), { expirationTtl: 172800 });
+  return true;
+}
+
 async function sendToSheet(env, row) {
   if (!env.SHEET_URL) return;
   row = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, cellule(v)]));

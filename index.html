@@ -96,6 +96,8 @@ input.miss{border-color:var(--warn)}
 .linkbtn{border:0;background:none;padding:0;color:var(--encre);font:500 14px "DM Sans",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
 .sites{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.paysBox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-size:15px;color:var(--muted,#5E5A55)}
+.paysBox .site{color:var(--encre)}
 .site{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--lin);border-radius:999px;padding:7px 14px;font-weight:500;font-size:15px;cursor:pointer;margin:0}
 .site input{width:16px;height:16px;margin:0;accent-color:var(--vert)}
 .site:has(input:checked){border-color:var(--encre);background:var(--surface)}
@@ -295,9 +297,9 @@ body.phone .ai .btn.big{display:flex;width:100%}
         <p class="waiting"><span class="spin" aria-hidden="true"></span>Reviens ensuite sur cette page : elle verra l’extension toute seule.</p></div></div></li>
       <li class="ck" id="ckComptes"><span class="tick" data-n="3" aria-hidden="true"></span><div class="main">
         <h3>Tes comptes</h3><p class="sub">Connecte-toi aux sites où tu veux vendre, dans ce navigateur.</p>
-        <div class="body"><div class="siteBtns">
-          <a class="btn" href="https://www.vinted.fr/" target="_blank" rel="noopener">Ouvrir Vinted</a>
-          <a class="btn" href="https://www.leboncoin.fr/" target="_blank" rel="noopener">Ouvrir Leboncoin</a>
+        <div class="body"><div class="paysBox" role="radiogroup" aria-label="Pays">Tu vends depuis :<label class="site"><input type="radio" name="pays1" value="fr"> France</label><label class="site"><input type="radio" name="pays1" value="be"> Belgique</label></div><div class="siteBtns">
+          <a class="btn" id="vintedHome" href="https://www.vinted.fr/" target="_blank" rel="noopener">Ouvrir Vinted</a>
+          <a class="btn" data-fr-only href="https://www.leboncoin.fr/" target="_blank" rel="noopener">Ouvrir Leboncoin</a>
           <a class="btn" href="https://fr.vestiairecollective.com/" target="_blank" rel="noopener">Ouvrir Vestiaire</a></div>
           <button class="btn go" type="button" id="comptesOk">C’est fait, je suis connectée</button></div></div></li>
     </ol>
@@ -347,9 +349,10 @@ body.phone .ai .btn.big{display:flex;width:100%}
   <section class="step hidden" id="stepPub">
     <div class="step-h"><span class="n">3</span><h2>Publie</h2></div>
     <div class="card">
+      <div class="paysBox" role="radiogroup" aria-label="Pays">Tu vends depuis :<label class="site"><input type="radio" name="pays2" value="fr"> France</label><label class="site"><input type="radio" name="pays2" value="be"> Belgique</label></div>
       <div class="sites" id="sites" role="group" aria-label="Sites où publier">
         <label class="site"><input type="checkbox" value="vinted" checked> Vinted</label>
-        <label class="site"><input type="checkbox" value="leboncoin" checked> Leboncoin</label>
+        <label class="site" data-fr-only><input type="checkbox" value="leboncoin" checked> Leboncoin</label>
         <label class="site"><input type="checkbox" value="vestiaire" checked> Vestiaire Collective</label>
       </div>
 
@@ -925,10 +928,21 @@ const desktop=()=>!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&
 // téléphone ou tablette : on prend les photos et l'IA crée la fiche ; on publie ensuite depuis l'ordinateur
 const phone=()=>!desktop();
 const maxPhotos=()=>phone()?12:MAX_PHOTOS;
-function chosenSites(){return [...document.querySelectorAll("#sites input:checked")].map(i=>i.value)}
+/* Pays de la vendeuse : en Belgique, Vinted est vinted.be (les comptes sont par pays) et Leboncoin,
+   réservé à la France, n'est pas proposé. Par défaut : Belgique si le navigateur est réglé en français de Belgique. */
+const pays=()=>{const p=store.get("ts-pays");if(p==="be"||p==="fr")return p;return (navigator.languages||[navigator.language]).some(l=>/-BE$/i.test(l||""))?"be":"fr"};
+function applyPays(){
+  const be=pays()==="be";
+  document.querySelectorAll('input[name="pays1"],input[name="pays2"]').forEach(i=>i.checked=i.value===pays());
+  document.querySelectorAll("[data-fr-only]").forEach(e=>e.classList.toggle("hidden",be));
+  const v=$("#vintedHome");if(v)v.href=be?"https://www.vinted.be/":"https://www.vinted.fr/";
+  if(typeof renderPub==="function"&&$("#fillBtn"))renderPub();
+}
+document.addEventListener("change",e=>{const t=e.target;if(t&&(t.name==="pays1"||t.name==="pays2")){store.set("ts-pays",t.value);applyPays()}});
+function chosenSites(){return [...document.querySelectorAll("#sites input:checked")].map(i=>i.value).filter(id=>!(id==="leboncoin"&&pays()==="be"))}
 /* Version de l'extension installée (annoncée par bridge.js depuis la 0.5.6 ; avant, rien).
    À mettre à jour à chaque nouvelle version publiée de l'extension. */
-const EXT_VERSION="0.5.16";
+const EXT_VERSION="0.5.17";
 const extOutdated=()=>{
   const v=(document.documentElement.dataset.sellistVersion||"0").split(".").map(Number),w=EXT_VERSION.split(".").map(Number);
   for(let i=0;i<3;i++){if((v[i]||0)!==(w[i]||0))return (v[i]||0)<(w[i]||0)}
@@ -948,7 +962,8 @@ function showSteps(){
   $("#stepFiche").classList.remove("hidden");$("#stepPub").classList.remove("hidden");renderPub();
 }
 try{const s=JSON.parse(store.get("ts-sites")||"null");if(Array.isArray(s))document.querySelectorAll("#sites input").forEach(i=>i.checked=s.includes(i.value))}catch(e){}
-$("#sites").addEventListener("change",()=>{store.set("ts-sites",JSON.stringify(chosenSites()));renderPub()});
+$("#sites").addEventListener("change",()=>{store.set("ts-sites",JSON.stringify([...document.querySelectorAll("#sites input:checked")].map(i=>i.value)));renderPub()});
+applyPays();
 window.addEventListener("message",e=>{
   if(e.source!==window||!e.data||e.data.source!=="sellist-app-ext")return;
   if(e.data.type==="READY")renderPub();
@@ -1026,7 +1041,7 @@ $("#fillBtn").addEventListener("click",async()=>{
     const ann=await getAnnonces();
     const imgs=[];for(const ph of photos.slice(0,MAX_PHOTOS))imgs.push(await toDataUrl(await shrink(ph.blob,1280,.82)));
     for(const id of ids){
-      const r=await sendFill({site:id,url:SITES[id].url,fiche:{...d,prix:Math.round(prix)},
+      const r=await sendFill({site:id,pays:pays(),url:id==="vinted"&&pays()==="be"?"https://www.vinted.be/items/new":SITES[id].url,fiche:{...d,prix:Math.round(prix)},
         titre:ann[id].titre,description:ann[id].description,prix:Math.round(prix),champs:[],photos:imgs,
         code:API_URL?code():"",api:API_URL,article});
       if(!r.ok){toast(r.error||RELOAD_MSG,8000);return}
@@ -1466,7 +1481,7 @@ $("#logoutBtn").addEventListener("click",()=>{
       for(const a of arts){await DB.del("art:"+a.id).catch(()=>{})}
       await DB.del(K("articles")).catch(()=>{});await DB.del(K("draft")).catch(()=>{});
     }else if(photos.length){try{await DB.set(K("draft"),snapshot())}catch(err){}}
-    ["ts-code","ts-consent","ts-setup","ts-comptes","ts-avis","ts-interet","ts-sites","ts-demande"].forEach(k=>store.del(k));
+    ["ts-code","ts-consent","ts-setup","ts-comptes","ts-avis","ts-interet","ts-sites","ts-demande","ts-pays"].forEach(k=>store.del(k));
     location.replace(location.pathname);
   });
 });

@@ -3,6 +3,8 @@
 // deleted once the tab is closed, the panel is closed, or after 30 minutes.
 const SITES = {
   vinted: "https://www.vinted.fr/items/new",
+  // Belgium has its own Vinted (accounts are per country); Leboncoin is France only
+  vinted_be: "https://www.vinted.be/items/new",
   leboncoin: "https://www.leboncoin.fr/deposer-une-annonce",
   vestiaire: "https://fr.vestiairecollective.com/sell-clothes-online/"
 };
@@ -66,7 +68,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (msg.type === "FILL") {
     if (sender.id !== chrome.runtime.id || !APP_PAGE.test(sender.url || "")) { reply({ ok: false, error: "Page non reconnue." }); return; }
-    const url = SITES[(msg.job || {}).site];
+    const j = msg.job || {};
+    const url = SITES[j.site === "vinted" && j.pays === "be" ? "vinted_be" : j.site];
     if (!url) { reply({ ok: false, error: "Site non pris en charge." }); return; }
     // the tab may be sent back to this address after login: never take it from the page
     const job = { ...msg.job, url, api: msg.job.api ? SERVER : "", code: String(msg.job.code || "").slice(0, 20), article: String(msg.job.article || "").slice(0, 40) };
@@ -98,7 +101,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       await chrome.storage.local.set({ [key]: job });
       // for the seller's "Mes articles" list on The Sellist (this browser only; bridge.js passes it on)
       if (job.article) {
-        const url = /^https:\/\/[a-z0-9.-]*(vinted\.fr|leboncoin\.fr|vestiairecollective\.com)\//.test(msg.url || "") ? msg.url : "";
+        const url = /^https:\/\/[a-z0-9.-]*(vinted\.fr|vinted\.be|leboncoin\.fr|vestiairecollective\.com)\//.test(msg.url || "") ? msg.url : "";
         const log = (r.pubLog || []).filter((p) => !(p.article === job.article && p.site === msg.site));
         log.push({ article: job.article, site: msg.site, at: Date.now(), url });
         await chrome.storage.local.set({ pubLog: log.slice(-300) });

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "The Sellist · Publier",
-  "version": "0.5.16",
+  "version": "0.5.17",
   "description": "Remplit tes annonces Vinted, Leboncoin et Vestiaire Collective depuis The Sellist. Tu vérifies, tu publies.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -38,7 +38,8 @@
     },
     {
       "matches": [
-        "https://*.vinted.fr/*"
+        "https://*.vinted.fr/*",
+        "https://*.vinted.be/*"
       ],
       "js": [
         "vinted.js",

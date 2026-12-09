@@ -98,3 +98,8 @@ Read only: nothing was saved or published.
 - Vinted: typing an unknown brand in `#brand-search-input` shows « Sans marque » and « Utiliser "<texte>" comme marque » (role=radio). `brand()` takes the exact name, else that « Utiliser » option: the brand is kept as typed.
 - Leboncoin: the Marque combobox (aria-labelledby → "Marque") renders only about 11 names at a time, so the brand is now typed into the box to filter (native setter + input event works). A name not in the list is wiped on blur; there is no free text, only « Autre ». An unknown brand gets « Autre » (the brand stays in the title and description).
 - Checked live on 2026-12-06 with « Zyxw Atelier » and « Sandro », without publishing.
+
+## 2026-12-09 · Belgium (0.5.17)
+- Vinted accounts are per country: vinted.be is its own site (seen 2026-12-09: a France-only session on vinted.be/items/new lands on /member/register/select_type, English by default, with a "Where do you live?" picker). The page sends `pays` ("fr" | "be") in the job; background.js opens https://www.vinted.be/items/new for `pays: "be"`. vinted.be is in the content-script matches and in the address checks of background.js and filler.js.
+- The Vinted form on vinted.be was not seen logged in. The filler matches French labels (condition, colours, materials, « Utiliser … comme marque », « prix doit »), so a Belgian seller needs Vinted set to French.
+- Leboncoin is France only: the page hides it for Belgium.

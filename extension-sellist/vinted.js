@@ -141,6 +141,46 @@ window.SellistVinted = (() => {
     return found.length > 0;
   }
 
+  // Material: the fiche's words are matched to Vinted's list (read 2026-12-13: Acier … Coton, Cuir,
+  // Cuir synthétique, Cuir verni, Daim, Denim … Élasthanne). Common words that Vinted names
+  // differently are rewritten first ("jean" → Denim, "simili" → Cuir synthétique). An option inside a
+  // longer one that matched is dropped ("Cuir synthétique" no longer ticks "Cuir" too), and the
+  // materials are taken in the order the fiche gives them.
+  const MAT_VINTED = [
+    [/\b(simili ?cuir|similicuir|simili|faux cuir|cuir (vegan|vegane|vegetal|synthetiques?)|skai|pu)\b/g, "cuir synthetique"],
+    [/\b(fausse fourrure|fourrure (synthetique|vegan)|faux fur)\b/g, "fausse fourrure"],
+    [/\b(velours (cotele|milleraies?|cote))\b/g, "velours cotele"],
+    [/\bcuir vernis?\b/g, "cuir verni"],
+    [/\b(jeans?)\b/g, "denim"],
+    [/\b(polyamides?)\b/g, "nylon"],
+    [/\b(lycra|spandex|elasthane|elastane)\b/g, "elasthanne"],
+    [/\b(lyocell|tencel|modal)\b/g, "viscose"],
+    [/\b(suede|nubuck|velours de cuir)\b/g, "daim"],
+    [/\b(cashmere)\b/g, "cachemire"],
+    [/\b(merino)\b/g, "merinos"],
+    [/\b(lainage|laineux|wool)\b/g, "laine"],
+    [/\b(tricot|tricote|tricotee)\b/g, "maille"],
+    [/\b(sequins|paillettes?)\b/g, "sequin"],
+    [/\b(cotton)\b/g, "coton"],
+  ];
+  async function material(text) {
+    if (!text) return false;
+    let t = " " + norm(text).replace(/[^a-z]+/g, " ") + " ";
+    t = t.replace(/\b([a-z]{4,})s\b/g, "$1 $1s"); // plural: "cotons" also reads as "coton"
+    for (const [re, to] of MAT_VINTED) t = t.replace(re, to);
+    const c = await openMenu("category-material-multi-list");
+    if (!c) return false;
+    let found = options(c)
+      .map((e) => ({ e, n: label(e), at: t.indexOf(" " + label(e) + " ") }))
+      .filter((x) => x.n && x.at >= 0)
+      .filter((x, i, all) => all.findIndex((y) => y.n === x.n) === i); // "Suggestions" row repeats options
+    found = found.filter((x) => !found.some((y) => y.n !== x.n && (" " + y.n + " ").includes(" " + x.n + " ")))
+      .sort((a, b) => a.at - b.at).slice(0, 3);
+    for (const x of found) { press(x.e); await wait(300); }
+    await closeMenu("category-material-multi-list");
+    return found.length > 0;
+  }
+
   // The price field is masked ("35,00 €"): a value set from script shows but isn't kept
   // ("NaN €" / "doit être supérieur ou égal à 1.0"). Typing it as the keyboard would works.
   async function typePrice(price, v) {
@@ -166,7 +206,7 @@ window.SellistVinted = (() => {
       done.taille = await size(f.taille); step();
       done.etat = await condition(f.etat); step();
       done.couleur = await multi("color-select-dropdown", f.couleur, 2); step();
-      done.matiere = await multi("category-material-multi-list", f.matiere, 3); step();
+      done.matiere = await material(f.matiere); step();
     }
     const price = $t("price-input--input");
     if (price && values.prix && !price.value) {

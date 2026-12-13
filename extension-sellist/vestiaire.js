@@ -106,6 +106,39 @@ window.SellistVestiaire = (() => {
     }
     return false;
   }
+  // Material: Vestiaire has one material and its own names (read 2026-12-13 on a clothing draft:
+  // Cachemire, Coton, Coton - elasthane, Cuir, Cuir vegan, Cuir verni, Denim, Fourrure synthétique,
+  // Laine, Lin, Polyamide, Polyester, Soie, Suede, Synthétique, Viscose, À paillettes…; shoes and
+  // bags have a shorter list). The fiche's words are rewritten to those names, then tried in the
+  // order the fiche gives them; the first one the list offers is taken.
+  const MAT_VC = [
+    [/\b(simili ?cuir|similicuir|simili|faux cuir|cuir (vegan|vegane|vegetal|synthetiques?)|skai|pu)\b/g, "cuir_vegan"],
+    [/\b(fausse fourrure|fourrure (synthetique|vegan)|faux fur)\b/g, "fourrure_synthetique"],
+    [/\bcuir vernis?\b/g, "cuir_verni"],
+    [/\b(daim|suede|nubuck|velours de cuir)\b/g, "suede"],
+    [/\b(jeans?)\b/g, "denim"],
+    [/\b(nylon)\b/g, "polyamide"],
+    [/\b(lyocell|tencel|modal)\b/g, "viscose"],
+    [/\b(cashmere)\b/g, "cachemire"],
+    [/\b(merinos?|mohair|alpaga|lainage|wool)\b/g, "laine"],
+    [/\b(sequins?|paillettes?)\b/g, "a_paillettes"],
+    [/\b(cotton)\b/g, "coton"],
+    [/\b(lycra|spandex|elasthanne|elasthane|elastane|acrylique|synthetique)\b/g, "synthetique"],
+  ];
+  async function material(text) {
+    let t = " " + norm(text).replace(/[^a-z]+/g, " ") + " ";
+    t = t.replace(/\b([a-z]{3,}[^ru])s\b/g, "$1");
+    for (const [re, to] of MAT_VC) t = t.replace(re, to);
+    const ws = t.trim().split(" ").filter((w) => w.length > 2 && !/^(et|avec|des|les|pour|matiere)$/.test(w));
+    if (ws.includes("coton") && ws.includes("synthetique") && /elast|lycra|spandex/.test(norm(text))) ws.unshift("coton_-_elasthane");
+    for (const w of [...new Set(ws)].slice(0, 6)) {
+      const want = w.replace(/_/g, " ");
+      const typed = want.split(" ").filter((x) => x !== "-").pop();
+      if (await combo("material", typed, (opts) => opts.find((o) => norm(o.innerText) === want) ||
+        (!/_/.test(w) && opts.length === 1 && norm(opts[0].innerText).startsWith(want) ? opts[0] : null))) return true;
+    }
+    return false;
+  }
   const COND = { "neuf avec etiquette": "jamais porte avec etiquette", "neuf sans etiquette": "jamais porte", "tres bon etat": "tres bon etat", "bon etat": "bon etat", "satisfaisant": "correct" };
   async function details(f, done) {
     // shoes have no #subcategory on this step (seen 2026-11-17): start on any detail field
@@ -127,7 +160,7 @@ window.SellistVestiaire = (() => {
       if (o) { press(o); done.etat = true; await wait(400); } else press(c);
     }
     // material and colour: type each meaningful word, take the exact or only match
-    if (f.matiere) done.matiere = await comboWords("material", f.matiere);
+    if (f.matiere) done.matiere = await material(f.matiere);
     if (f.couleur) done.couleur = await comboWords("color", f.couleur);
     // print: plain ("Uni") unless the fiche names a pattern as a whole word ("pois", "rayures"…).
     // Prefix matching picked "Pois" from words like "poignets" or "poitrine".
@@ -164,14 +197,33 @@ window.SellistVestiaire = (() => {
     }
   }
 
-  // price: Vestiaire pre-fills its own suggested price. Morgane's choice: keep it
-  // (the seller sees their own price in the panel and can change it).
+  // price: Vestiaire pre-fills its own suggested price. Since 2026-12-13 (Morgane, after a tester's
+  // feedback) the seller's own price is typed over it, the way a keyboard would. For 8 s after that,
+  // if Vestiaire puts its suggestion back (it can load late), ours is typed again, unless the seller
+  // is in the field; after that the seller's own edits are left alone.
+  const num = (v) => parseFloat(String(v || "").replace(/\s/g, "").replace(/[^0-9,.]/g, "").replace(",", ".")) || 0;
+  async function price(job, done) {
+    const el = document.getElementById("priceField");
+    const want = job.prix === "" || job.prix == null ? 0 : Math.round(Number(job.prix));
+    if (!el || !want || !el.offsetHeight) return;
+    if (done.prixVC && (Date.now() - done.prixVC > 8000 || document.activeElement === el)) return;
+    if (num(el.value) === want) { if (!done.prixVC) done.prixVC = Date.now(); done.prix = true; return; }
+    if (document.activeElement === el || (done.prixTries = (done.prixTries || 0) + 1) > 4) return;
+    el.focus({ preventScroll: true }); el.select();
+    const typed = document.execCommand("insertText", false, String(want));
+    if (!typed || num(el.value) !== want) setInput(el, String(want));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.blur();
+    await wait(300);
+    if (num(el.value) === want) { if (!done.prixVC) done.prixVC = Date.now(); done.prix = true; }
+  }
   async function tick(job, done) {
     const f = job.fiche || {};
     // past step 1 the brand is already chosen (shown at the top of the steps)
     if (/submit-an-item|proposer-un-article/.test(location.pathname) && f.marque) done.marque = true;
     try { await step1(f, done); } catch (e) {}
     try { await details(f, done); } catch (e) {}
+    try { await price(job, done); } catch (e) {}
   }
   return { tick };
 })();

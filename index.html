@@ -710,9 +710,13 @@ function limitReached(){
 }
 
 /* ---------- photos ---------- */
-async function shrink(blob,max,q){
+/* keep : garde au moins ce nombre de pixels sur le petit côté (sans agrandir) ; up : agrandit jusque-là.
+   Vestiaire refuse les photos de moins de 900 × 900 : une photo allongée réduite à 1280 de long
+   tombait à 720 de large (vu le 13/12 avec les photos de Lea). */
+async function shrink(blob,max,q,keep=0,up=0){
   try{
-    const bmp=await createImageBitmap(blob);const r=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const bmp=await createImageBitmap(blob);const L=Math.max(bmp.width,bmp.height),S=Math.min(bmp.width,bmp.height);
+    let r=Math.min(1,max/L);if(keep)r=Math.max(r,Math.min(1,keep/S));if(up)r=Math.max(r,up/S);
     const c=document.createElement("canvas");c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);
     c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
     return await new Promise(res=>c.toBlob(b=>res(b||blob),"image/jpeg",q));
@@ -771,7 +775,7 @@ async function addFiles(list){
   const room=maxPhotos()-photos.length;if(room<=0){toast(`${maxPhotos()} photos maximum.`);return}
   let failed=0;
   for(const src of await readAll(files.slice(0,room))){if(!src){failed++;continue}
-    const blob=await shrink(src,1600,.85);photos.push({key:uid(),blob,url:URL.createObjectURL(blob)})}
+    const blob=await shrink(src,1600,.85,1200);photos.push({key:uid(),blob,url:URL.createObjectURL(blob)})}
   if(failed)toast(failed>1?`${failed} photos n'ont pas pu être lues. Essaie en JPEG.`:"Une photo n'a pas pu être lue. Essaie en JPEG.");
   if(!photos.length)return;
   if(files.length>room)toast(`On a gardé les ${room} premières : ${maxPhotos()} maximum.`);
@@ -942,7 +946,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t&&(t.name==="pays1"|
 function chosenSites(){return [...document.querySelectorAll("#sites input:checked")].map(i=>i.value).filter(id=>!(id==="leboncoin"&&pays()==="be"))}
 /* Version de l'extension installée (annoncée par bridge.js depuis la 0.5.6 ; avant, rien).
    À mettre à jour à chaque nouvelle version publiée de l'extension. */
-const EXT_VERSION="0.5.17";
+const EXT_VERSION="0.5.18";
 const extOutdated=()=>{
   const v=(document.documentElement.dataset.sellistVersion||"0").split(".").map(Number),w=EXT_VERSION.split(".").map(Number);
   for(let i=0;i<3;i++){if((v[i]||0)!==(w[i]||0))return (v[i]||0)<(w[i]||0)}
@@ -1039,7 +1043,7 @@ $("#fillBtn").addEventListener("click",async()=>{
       }
     }
     const ann=await getAnnonces();
-    const imgs=[];for(const ph of photos.slice(0,MAX_PHOTOS))imgs.push(await toDataUrl(await shrink(ph.blob,1280,.82)));
+    const imgs=[];for(const ph of photos.slice(0,MAX_PHOTOS))imgs.push(await toDataUrl(await shrink(ph.blob,1600,.85,1200,1000)));
     for(const id of ids){
       const r=await sendFill({site:id,pays:pays(),url:id==="vinted"&&pays()==="be"?"https://www.vinted.be/items/new":SITES[id].url,fiche:{...d,prix:Math.round(prix)},
         titre:ann[id].titre,description:ann[id].description,prix:Math.round(prix),champs:[],photos:imgs,
@@ -1130,7 +1134,7 @@ async function pushDraft(){
     if(sync.article!==article){sync.article=article;sync.sig=""}
     const keys=photos.slice(0,12).map(p=>p.key),sig=keys.join(",");
     const snap={article,counted,aiVals,lastKeys,startedAt,workMs,timed,aiAnnonces,aiFicheSnap,edited,fiche:readFiche(),keys};
-    const pics=async()=>{const out=[];for(const ph of photos.slice(0,12))out.push((await toDataUrl(await shrink(ph.blob,1280,.8))).split(",")[1]);return out};
+    const pics=async()=>{const out=[];for(const ph of photos.slice(0,12))out.push((await toDataUrl(await shrink(ph.blob,1440,.75,1080))).split(",")[1]);return out};
     syncSt("Enregistrement pour ton ordinateur…");
     try{
       try{await api("brouillon/garder",sig===sync.sig?{id:article,snap}:{id:article,snap,photos:await pics()})}

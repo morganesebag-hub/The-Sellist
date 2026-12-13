@@ -103,3 +103,24 @@ Read only: nothing was saved or published.
 - Vinted accounts are per country: vinted.be is its own site (seen 2026-12-09: a France-only session on vinted.be/items/new lands on /member/register/select_type, English by default, with a "Where do you live?" picker). The page sends `pays` ("fr" | "be") in the job; background.js opens https://www.vinted.be/items/new for `pays: "be"`. vinted.be is in the content-script matches and in the address checks of background.js and filler.js.
 - The Vinted form on vinted.be was not seen logged in. The filler matches French labels (condition, colours, materials, « Utiliser … comme marque », « prix doit »), so a Belgian seller needs Vinted set to French.
 - Leboncoin is France only: the page hides it for Belgium.
+
+## 2026-12-13 · Photos, material and price on Vestiaire (0.5.18)
+- Vestiaire photos need 900 × 900 at least. The site resized to 1280 on the long side, so a 16:9 or
+  9:16 photo came down to 720 on the short side and Vestiaire dropped it (seen with a tester's phone photos).
+  The site now keeps 1200 px on the short side when it can, and the photos sent for filling are
+  enlarged to 1000 px on the short side when they are smaller.
+- Vinted materials (read 2026-12-13): Acier, Acrylique, Alpaga, Argent, Bambou, Bois, Cachemire, Caoutchouc,
+  Carton, Coton, Cuir, Cuir synthétique, Cuir verni, Céramique, Daim, Denim, Dentelle, Duvet, Fausse fourrure,
+  Feutre, Flanelle, Jute, Laine, Latex, Lin, Maille, Mohair, Mousse, Mousseline, Mérinos, Métal, Nylon,
+  Néoprène, Or, Paille, Papier, Peluche, Pierre, Plastique, Polaire, Polyester, Porcelaine, Rotin, Satin,
+  Sequin, Silicone, Soie, Toile, Tulle, Tweed, Velours, Velours côtelé, Verre, Viscose, Élasthanne.
+  "Cuir synthétique" used to tick "Cuir" too; an option inside a longer matched one is now dropped, and
+  common words are rewritten (jean → Denim, simili → Cuir synthétique, polyamide → Nylon, lycra → Élasthanne…).
+- Vestiaire materials on a clothing draft (read 2026-12-13): Cachemire, Caoutchouc, Coton, Coton - elasthane,
+  Cuir, Cuir exotique - …, Cuir vegan, Cuir verni, Denim, Dentelle, Eponge, Fourrure - …, Fourrure synthétique,
+  Laine, Lin, Polyamide, Polyester, Soie, Suede, Synthétique, Tweed, Veau façon poulain, Velours, Vinyle,
+  Viscose, À paillettes. Shoes/bags: a shorter list without Coton, Laine, Lin, Synthétique, Viscose.
+  The fiche's words are rewritten to these names (daim → Suede, simili → Cuir vegan, nylon → Polyamide,
+  élasthanne/acrylique → Synthétique, coton + élasthanne → Coton - elasthane).
+- Vestiaire price: the seller's own price is now typed over Vestiaire's suggestion (Morgane's choice after
+  a tester's feedback), and typed again for 8 s if Vestiaire puts its suggestion back (4 tries at most).
